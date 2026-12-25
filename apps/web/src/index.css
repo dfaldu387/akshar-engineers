@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Akshar design tokens. Light, lavender-tinted surfaces with royal purple, electric blue
+ * and teal accents. The sidebar is a dark purple gradient (set in components, via --sidebar).
+ */
+@layer base {
+  :root {
+    --background: 250 43% 98%;
+    --foreground: 246 35% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 246 35% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 246 35% 16%;
+    --primary: 252 76% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 250 40% 96%;
+    --secondary-foreground: 246 35% 16%;
+    --muted: 250 40% 96%;
+    --muted-foreground: 248 16% 42%;
+    --accent: 252 80% 96%;
+    --accent-foreground: 252 65% 48%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 64% 33%;
+    --warning: 38 92% 45%;
+    --border: 250 24% 91%;
+    --input: 250 24% 88%;
+    --ring: 252 76% 60%;
+    --radius: 0.875rem;
+
+    --sidebar: 262 58% 21%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-muted: 255 45% 82%;
+    --sidebar-accent: 258 50% 30%;
+  }
+
+  .dark {
+    --background: 248 30% 8%;
+    --foreground: 250 30% 95%;
+    --card: 248 26% 12%;
+    --card-foreground: 250 30% 95%;
+    --popover: 248 26% 13%;
+    --popover-foreground: 250 30% 95%;
+    --primary: 252 80% 70%;
+    --primary-foreground: 248 40% 10%;
+    --secondary: 248 22% 18%;
+    --secondary-foreground: 250 30% 95%;
+    --muted: 248 22% 17%;
+    --muted-foreground: 250 14% 68%;
+    --accent: 252 35% 22%;
+    --accent-foreground: 252 85% 86%;
+    --destructive: 0 75% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 60% 46%;
+    --warning: 38 92% 56%;
+    --border: 248 20% 22%;
+    --input: 248 20% 27%;
+    --ring: 252 80% 70%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100vh;
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card-surface {
+    @apply rounded-2xl border border-border bg-card shadow-card;
+  }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
