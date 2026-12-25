@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/database/migrate-cli.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/database/seed.ts",
     "db:seed-demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo-planning.ts",
+    "db:seed-demo-orders": "tsx --env-file-if-exists=.env src/scripts/seed-demo-orders.ts",
     "admin:create-super": "tsx --env-file-if-exists=.env src/scripts/create-super-admin.ts",
     "admin:create-demo": "tsx --env-file-if-exists=.env src/scripts/create-demo-users.ts"
   },

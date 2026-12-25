@@ -26,19 +26,53 @@ const ACTION_LABELS: Record<string, string> = {
   'work_order.stage_hold': 'Held',
   'work_order.stage_resume': 'Resumed',
   'work_order.stage_reopen': 'Reopened',
+  'customer.created': 'Added customer',
+  'customer.updated': 'Edited customer',
+  'supplier.created': 'Added supplier',
+  'supplier.updated': 'Edited supplier',
+  'sales_order.created': 'Added sales order',
+  'sales_order.updated': 'Edited sales order',
+  'sales_order.cancelled': 'Cancelled sales order',
+  'sales_order.closed': 'Closed sales order',
+  'sales_order.reopened': 'Reopened sales order',
+  'sales_order.dispatched': 'Dispatched goods on sales order',
+  'sales_order.dispatch_removed': 'Removed a dispatch from sales order',
+  'purchase_order.created': 'Added purchase order',
+  'purchase_order.updated': 'Edited purchase order',
+  'purchase_order.cancelled': 'Cancelled purchase order',
+  'purchase_order.closed': 'Closed purchase order',
+  'purchase_order.reopened': 'Reopened purchase order',
+  'goods_receipt.created': 'Received goods',
+  'goods_receipt.cancelled': 'Cancelled goods receipt',
+  'sales_order.invoice_no_set': 'Set outside invoice number on sales order',
+  'invoice.created': 'Raised tax invoice',
+  'invoice.cancelled': 'Cancelled tax invoice',
+  'stock.opening_added': 'Added opening stock',
+  'stock.counted': 'Corrected stock after a count',
+  'material.issued': 'Issued material',
+  'material.returned': 'Returned material',
+  'material.cancelled': 'Cancelled material entry',
+  'work_order.material_issued': 'Material issued',
+  'work_order.material_returned': 'Material returned',
+  'work_order.material_cancelled': 'Material entry cancelled',
+  'production.machine_created': 'Added machine',
+  'production.machine_updated': 'Edited machine',
+  'production.log_created': 'Logged production',
+  'production.log_updated': 'Edited production log',
+  'production.log_deleted': 'Deleted production log entry',
+  'production.plan_created': 'Planned job',
+  'production.plan_updated': 'Changed machine plan',
+  'production.plan_deleted': 'Removed job from machine plan',
 };
 
 export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action.replace(/[._]/g, ' ');
 }
 
-/** Adds the stage and work order an entry refers to, e.g. "Completed Turning-1 · S-1269". */
-export function activitySummary(
-  action: string,
-  metadata: Record<string, unknown> | null,
-  withWorkOrder = true,
-): string {
+/** Adds the stage and the record an entry refers to, e.g. "Completed Turning-1 · S-1269". */
+export function activitySummary(action: string, metadata: Record<string, unknown> | null, withRecord = true): string {
   const part = (key: string) => (typeof metadata?.[key] === 'string' ? (metadata[key] as string) : '');
   const label = [actionLabel(action), part('stage')].filter(Boolean).join(' ');
-  return withWorkOrder && part('woNo') ? `${label} · ${part('woNo')}` : label;
+  const record = part('woNo') || part('ref');
+  return withRecord && record ? `${label} · ${record}` : label;
 }

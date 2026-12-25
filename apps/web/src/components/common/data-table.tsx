@@ -22,7 +22,7 @@ interface DataTableProps<T> {
 /** Semantic table with sticky header, responsive column hiding and an accessible caption. */
 export function DataTable<T>({ columns, rows, rowKey, caption, isLoading, emptyState, onRowClick }: DataTableProps<T>) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-border bg-muted/70 text-xs text-muted-foreground">

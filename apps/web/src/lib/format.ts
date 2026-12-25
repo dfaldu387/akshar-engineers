@@ -36,6 +36,12 @@ export function formatNumber(n: number): string {
   return new Intl.NumberFormat('en-IN').format(n);
 }
 
+const moneyFormatter = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Rupees in Indian grouping, e.g. 1,07,050.00. */
+export function formatMoney(n: number): string {
+  return moneyFormatter.format(n);
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import {
   DEFAULT_ROUTE,
   MAX_ROUTE_STAGES,
+  PART_CATEGORIES,
   STAGE_TYPES,
   STAGE_TYPE_LABELS,
   nameRoute,
@@ -20,19 +21,20 @@ import {
 import { FormDialog } from '../../components/common/form-dialog';
 import { FormField } from '../../components/common/form-field';
 import { Button } from '../../components/ui/button';
-import { Input, Textarea } from '../../components/ui/input';
+import { Input, Select, Textarea } from '../../components/ui/input';
 import { ApiError, applyFieldIssues } from '../../lib/api';
 import { shopToday } from '../../lib/format';
-import { PLANNING_KEY, planningService } from '../../services/planning.service';
+import { planningService } from '../../services/planning.service';
 
 type Header = Omit<WorkOrderCreateInput, 'route'>;
-type FieldName = keyof Header;
-type FormValues = Record<FieldName, string> & { route: StageType[] };
+const ISSUED = 'Issued material (if not issued from stock)';
+type FieldName = Exclude<keyof Header, 'salesOrderLineId'>;
+type FormValues = Record<FieldName, string> & { route: StageType[]; salesOrderLineId?: string };
 
 interface Field {
   name: FieldName;
   label: string;
-  type?: 'date' | 'number';
+  type?: 'date' | 'number' | 'category';
   step?: string;
   required?: boolean;
   wide?: boolean;
@@ -56,6 +58,7 @@ const SECTIONS: Array<{ title: string; fields: Field[] }> = [
     title: 'Part',
     fields: [
       { name: 'partName', label: 'Part name', required: true, wide: true },
+      { name: 'category', label: 'Category', type: 'category', required: true },
       { name: 'partCode', label: 'Part code' },
       { name: 'customerPartCode', label: 'Customer part code' },
       { name: 'drawingNo', label: 'Drawing No.', wide: true },
@@ -67,7 +70,7 @@ const SECTIONS: Array<{ title: string; fields: Field[] }> = [
     ],
   },
   {
-    title: 'Issued material',
+    title: ISSUED,
     fields: [
       { name: 'materialDescription', label: 'Material description', wide: true },
       { name: 'batchNo', label: 'Batch No.' },
@@ -79,19 +82,33 @@ const SECTIONS: Array<{ title: string; fields: Field[] }> = [
 ];
 const FIELD_NAMES = [...SECTIONS.flatMap((s) => s.fields.map((f) => f.name)), 'remarks' as const];
 
-/** Raises a work order, or edits the header of an existing one. */
-export function WorkOrderFormDialog({ workOrder, onClose }: { workOrder?: WorkOrderDetail; onClose: () => void }) {
+/** Raises a work order, optionally for an item on a sales order, or edits the header of an existing one. */
+export function WorkOrderFormDialog({
+  workOrder,
+  fromSalesLine,
+  onClose,
+}: {
+  workOrder?: WorkOrderDetail;
+  fromSalesLine?: { salesOrderLineId: string; values: Partial<Record<FieldName, string | number | null>> };
+  onClose: () => void;
+}) {
+  const initial = workOrder ?? { category: 'other', cardDate: shopToday(), ...fromSalesLine?.values };
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, setValue, watch, formState } = useForm<FormValues>({
     resolver: zodResolver(workOrder ? workOrderUpdateSchema : workOrderCreateSchema) as never,
     defaultValues: {
-      ...(Object.fromEntries(FIELD_NAMES.map((n) => [n, String(workOrder?.[n] ?? '')])) as Record<FieldName, string>),
-      ...(workOrder ? {} : { cardDate: shopToday() }),
+      ...(Object.fromEntries(FIELD_NAMES.map((n) => [n, String((initial as Partial<Header>)[n] ?? '')])) as Record<
+        FieldName,
+        string
+      >),
+      ...(fromSalesLine ? { salesOrderLineId: fromSalesLine.salesOrderLineId } : {}),
       route: [...DEFAULT_ROUTE],
     },
   });
+  // Once material has been issued from stock, the issue slips fill in this part of the card.
+  const sections = workOrder?.materialIssues.length ? SECTIONS.filter((s) => s.title !== ISSUED) : SECTIONS;
   const route = watch('route');
   const setRoute = (next: StageType[]) => setValue('route', next, { shouldValidate: formState.isSubmitted });
 
@@ -100,7 +117,7 @@ export function WorkOrderFormDialog({ workOrder, onClose }: { workOrder?: WorkOr
       workOrder ? planningService.update(workOrder.id, values) : planningService.create(values),
     onSuccess: ({ data }) => {
       toast.success(workOrder ? 'Work order updated' : `Work order ${data.woNo} raised`);
-      void queryClient.invalidateQueries({ queryKey: PLANNING_KEY });
+      void queryClient.invalidateQueries();
       onClose();
       if (!workOrder) navigate(`/work-orders/${data.id}`);
     },
@@ -132,7 +149,7 @@ export function WorkOrderFormDialog({ workOrder, onClose }: { workOrder?: WorkOr
       size="xl"
     >
       <div className="space-y-5">
-        {SECTIONS.map((section) => (
+        {sections.map((section) => (
           <fieldset key={section.title}>
             <legend className="mb-2 font-heading text-sm font-semibold text-primary">{section.title}</legend>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -144,13 +161,23 @@ export function WorkOrderFormDialog({ workOrder, onClose }: { workOrder?: WorkOr
                   error={formState.errors[f.name]?.message}
                   className={f.wide ? 'col-span-2' : undefined}
                 >
-                  <Input
-                    type={f.type ?? 'text'}
-                    step={f.step}
-                    min={f.type === 'number' ? 0 : undefined}
-                    autoComplete="off"
-                    {...register(f.name)}
-                  />
+                  {f.type === 'category' ? (
+                    <Select {...register(f.name)}>
+                      {PART_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c.charAt(0).toUpperCase() + c.slice(1)}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <Input
+                      type={f.type ?? 'text'}
+                      step={f.step}
+                      min={f.type === 'number' ? 0 : undefined}
+                      autoComplete="off"
+                      {...register(f.name)}
+                    />
+                  )}
                 </FormField>
               ))}
             </div>

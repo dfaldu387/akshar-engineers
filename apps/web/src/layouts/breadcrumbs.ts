@@ -5,8 +5,19 @@ export interface Crumb {
 
 const LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
+  customers: 'Customers',
+  'sales-orders': 'Sales Orders',
+  invoices: 'Tax Invoices',
+  suppliers: 'Suppliers',
+  'purchase-orders': 'Purchase Orders',
+  'goods-receipts': 'Goods Receipts',
+  stock: 'Material Stock',
+  'material-issues': 'Material Issues',
   planning: 'Planning Board',
   'work-orders': 'Work Orders',
+  'production-log': 'Production Log',
+  'machine-plan': 'Machine Plan',
+  reports: 'Reports',
   users: 'User Management',
   roles: 'Roles',
   permissions: 'Permission Catalogue',
@@ -15,8 +26,18 @@ const LABELS: Record<string, string> = {
 };
 
 const SECTION_PARENTS: Record<string, Crumb> = {
+  customers: { label: 'Sales' },
+  'sales-orders': { label: 'Sales' },
+  invoices: { label: 'Sales' },
+  suppliers: { label: 'Purchase' },
+  'purchase-orders': { label: 'Purchase' },
+  'goods-receipts': { label: 'Purchase' },
+  stock: { label: 'Store' },
+  'material-issues': { label: 'Store' },
   planning: { label: 'Production' },
   'work-orders': { label: 'Production' },
+  'production-log': { label: 'Production' },
+  'machine-plan': { label: 'Production' },
   roles: { label: 'Role & Permissions' },
 };
 

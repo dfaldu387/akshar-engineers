@@ -1,31 +1,16 @@
 import { z } from 'zod';
 import { HOLD_REASON_KEYS, JOB_STATES, MAX_ROUTE_STAGES, STAGE_TYPES } from '../constants/planning.js';
+import { PART_CATEGORIES, REJECTION_REASONS } from '../constants/erp.js';
 import { pageQuerySchema } from './admin.js';
-
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional();
-
-/** Blank inputs arrive as '' from HTML forms; treat them as "not given" rather than zero. */
-const blankToNull = (v: unknown) => (v === '' || v === undefined ? null : v);
-const optionalWeight = z.preprocess(blankToNull, z.coerce.number().min(0).max(999_999).nullable());
-const optionalInt = z.preprocess(blankToNull, z.coerce.number().int().min(0).max(9_999_999).nullable());
-const requiredInt = (label: string, min: number) =>
-  z.preprocess(
-    (v) => (v === '' || v === null ? undefined : v),
-    z.coerce
-      .number({ error: `${label} is required` })
-      .int()
-      .min(min, `${label} must be at least ${min}`)
-      .max(9_999_999),
-  );
-const date = z.iso.date('Enter a valid date');
-const optionalDate = z.preprocess(blankToNull, date.nullable());
+import {
+  dateField as date,
+  optionalDate,
+  optionalId,
+  optionalInt,
+  optionalWeight,
+  requiredInt,
+  text,
+} from './fields.js';
 
 const workOrderFields = {
   woNo: z
@@ -34,6 +19,7 @@ const workOrderFields = {
     .min(1, 'Work order number is required')
     .max(30)
     .transform((v) => v.toUpperCase()),
+  category: z.enum(PART_CATEGORIES).default('other'),
   customerCode: z.string().trim().min(1, 'Customer code is required').max(40),
   poNo: text(60),
   poDate: optionalDate,
@@ -64,7 +50,12 @@ export const routeSchema = z
   .max(MAX_ROUTE_STAGES)
   .refine((r) => r.indexOf('dispatch') === r.length - 1, 'Dispatch must be the last stage, and appear once');
 
-export const workOrderCreateSchema = z.object({ ...workOrderFields, route: routeSchema });
+export const workOrderCreateSchema = z.object({
+  ...workOrderFields,
+  route: routeSchema,
+  /** Set when the card is raised from a sales order line; its dispatch then updates that order. */
+  salesOrderLineId: optionalId,
+});
 export type WorkOrderCreateInput = z.infer<typeof workOrderCreateSchema>;
 
 /** The whole header is sent on edit. The route is fixed once the card is raised. */
@@ -94,6 +85,8 @@ export const stageActionSchema = z.discriminatedUnion('action', [
       completedOn: date,
       receivedQty: requiredInt('Received quantity', 0),
       rejectedQty: requiredInt('Rejected quantity', 0),
+      /** Split of the rejected pieces by cause. Left out, they are put down to the stage itself. */
+      rejections: z.partialRecord(z.enum(REJECTION_REASONS), optionalInt).optional(),
       totalTimeMin: optionalInt,
       weightAfter: optionalWeight,
       reportNo: text(60),
@@ -103,7 +96,14 @@ export const stageActionSchema = z.discriminatedUnion('action', [
     .refine((v) => v.rejectedQty <= v.receivedQty, {
       path: ['rejectedQty'],
       message: 'Rejected quantity cannot exceed received quantity',
-    }),
+    })
+    .refine(
+      (v) => {
+        const split = Object.values(v.rejections ?? {}).reduce<number>((n, q) => n + (q ?? 0), 0);
+        return split === 0 || split === v.rejectedQty;
+      },
+      { path: ['rejectedQty'], message: 'The causes must add up to the rejected quantity' },
+    ),
   z.object({ action: z.literal('hold'), reason: z.enum(HOLD_REASON_KEYS), note: text(500) }),
   z.object({ action: z.literal('resume') }),
   z.object({ action: z.literal('reopen') }),

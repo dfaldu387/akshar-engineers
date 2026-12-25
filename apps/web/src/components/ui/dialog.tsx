@@ -16,7 +16,7 @@ export function DialogContent({
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
-  const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
+  const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-7xl' };
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-slate-900/40" />

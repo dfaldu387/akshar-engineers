@@ -1,9 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { HoldReason, JobState, StageStatus, StageType, WorkOrderListItem } from '@akshar/shared';
 import { db, type Tx } from '../../database/db.js';
-
-/** The shop's calendar date. Day counts must not depend on the server's time zone. */
-export const SHOP_TODAY = sql`(now() at time zone 'Asia/Kolkata')::date`;
+import { SHOP_TODAY } from '../../utils/query.js';
 
 /**
  * One row per work order with its current stage (the first that is not done) and derived state.

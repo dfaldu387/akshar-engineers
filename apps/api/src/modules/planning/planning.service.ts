@@ -1,9 +1,11 @@
 import type { Request } from 'express';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import {
   STAGE_TYPES,
+  defaultRejectionReason,
   nameRoute,
   type HoldReason,
+  type PartCategory,
   type PlanningBoard,
   type StageActionInput,
   type StageLimitsInput,
@@ -16,20 +18,26 @@ import {
   type WorkOrderUpdateInput,
 } from '@akshar/shared';
 import { db, withTransaction, type Tx } from '../../database/db.js';
-import { activityLogs, admins, stageLimits, workOrders, workOrderStages } from '../../database/schema.js';
+import {
+  activityLogs,
+  admins,
+  materialIssues,
+  salesOrderLines,
+  salesOrders,
+  stageLimits,
+  workOrders,
+  workOrderStages,
+} from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
 import { paginationMeta } from '../../utils/response.js';
-import { SHOP_TODAY, findStandings } from './work-order.query.js';
+import { fieldError, shopToday } from '../../utils/query.js';
+import { assertLineOpen, syncWorkOrderDispatch } from '../sales/sales.service.js';
+import { findStandings } from './work-order.query.js';
 
 type StageRow = typeof workOrderStages.$inferSelect;
 type WorkOrderRow = typeof workOrders.$inferSelect;
-
-async function shopToday(executor: typeof db | Tx = db): Promise<string> {
-  const { rows } = await executor.execute<{ today: string }>(sql`select ${SHOP_TODAY}::text as today`);
-  return rows[0]!.today;
-}
 
 function toStage(r: StageRow): WorkOrderStage {
   const { cycleTimeSec, receivedQty, totalTimeMin } = r;
@@ -49,6 +57,7 @@ function toStage(r: StageRow): WorkOrderStage {
     completedOn: r.completedOn,
     receivedQty,
     rejectedQty: r.rejectedQty,
+    rejections: r.rejections,
     totalTimeMin,
     weightAfter: r.weightAfter,
     efficiency: efficiency === null ? null : Math.round(efficiency * 100) / 100,
@@ -76,7 +85,19 @@ async function lockWorkOrder(id: string, tx: Tx): Promise<WorkOrderRow> {
   return row;
 }
 
-const fieldError = (path: string, message: string) => errors.validation(message, [{ path, message }]);
+const ISSUED_FIELDS = ['materialDescription', 'batchNo', 'heatNo', 'issuedKg', 'issuedNos'] as const;
+
+const liveIssues = (workOrderId: string, executor: typeof db | Tx = db) =>
+  executor
+    .select({
+      id: materialIssues.id,
+      issueNo: materialIssues.issueNo,
+      issuedOn: materialIssues.issuedOn,
+      kind: materialIssues.kind,
+    })
+    .from(materialIssues)
+    .where(and(eq(materialIssues.workOrderId, workOrderId), isNull(materialIssues.cancelledAt)))
+    .orderBy(asc(materialIssues.issuedOn), asc(materialIssues.createdAt));
 
 export const planningService = {
   async board(): Promise<PlanningBoard> {
@@ -160,11 +181,13 @@ export const planningService = {
   async get(id: string): Promise<WorkOrderDetail> {
     const [standing] = (await findStandings({ where: sql`j.id = ${id}`, orderBy: sql`j.id` })).items;
     if (!standing) throw errors.notFound('Work order');
-    const [[head], stages, history] = await Promise.all([
+    const [[head], stages, history, issues] = await Promise.all([
       db
-        .select({ wo: workOrders, createdBy: admins.fullName })
+        .select({ wo: workOrders, createdBy: admins.fullName, orderId: salesOrders.id, orderNo: salesOrders.orderNo })
         .from(workOrders)
         .leftJoin(admins, eq(admins.id, workOrders.createdBy))
+        .leftJoin(salesOrderLines, eq(salesOrderLines.id, workOrders.salesOrderLineId))
+        .leftJoin(salesOrders, eq(salesOrders.id, salesOrderLines.orderId))
         .where(eq(workOrders.id, id)),
       stagesOf(id),
       db
@@ -180,10 +203,13 @@ export const planningService = {
         .where(and(eq(activityLogs.entityType, 'work_order'), eq(activityLogs.entityId, id)))
         .orderBy(desc(activityLogs.createdAt))
         .limit(50),
+      liveIssues(id),
     ]);
     const wo = head!.wo;
     return {
       ...standing,
+      category: wo.category as PartCategory,
+      salesOrder: head!.orderId ? { id: head!.orderId, orderNo: head!.orderNo! } : null,
       poDate: wo.poDate,
       cardDate: wo.cardDate,
       partCode: wo.partCode,
@@ -198,6 +224,7 @@ export const planningService = {
       heatNo: wo.heatNo,
       issuedKg: wo.issuedKg,
       issuedNos: wo.issuedNos,
+      materialIssues: issues,
       remarks: wo.remarks,
       createdBy: head!.createdBy,
       createdAt: wo.createdAt.toISOString(),
@@ -214,6 +241,7 @@ export const planningService = {
     const { route, ...header } = input;
     if (header.cardDate > (await shopToday())) throw fieldError('cardDate', 'Route card date cannot be in the future');
     const id = await withTransaction(async (tx) => {
+      if (header.salesOrderLineId) await assertLineOpen(header.salesOrderLineId, tx);
       const [wo] = await tx
         .insert(workOrders)
         .values({ ...header, createdBy: req.auth!.adminId })
@@ -244,6 +272,8 @@ export const planningService = {
     if (input.cardDate > (await shopToday())) throw fieldError('cardDate', 'Route card date cannot be in the future');
     await withTransaction(async (tx) => {
       const before = await lockWorkOrder(id, tx);
+      // Material issued from stock is worked out from the issues, so the form cannot overwrite it.
+      if ((await liveIssues(id, tx)).length) for (const k of ISSUED_FIELDS) delete (input as Partial<typeof input>)[k];
       const changed = Object.entries(input)
         .filter(([k, v]) => (before[k as keyof WorkOrderRow] ?? null) !== (v ?? null))
         .map(([k]) => k);
@@ -347,7 +377,20 @@ export const planningService = {
           if (available !== null && input.receivedQty > available) {
             throw fieldError('receivedQty', `Only ${available} good pieces came from ${prev!.name}`);
           }
-          patch = { ...fields, startedOn, status: 'done' };
+          const split = Object.fromEntries(Object.entries(input.rejections ?? {}).filter(([, n]) => n));
+          const rejections = !input.rejectedQty
+            ? null
+            : Object.keys(split).length
+              ? split
+              : { [defaultRejectionReason(stage.type)]: input.rejectedQty };
+          patch = { ...fields, rejections, startedOn, status: 'done' };
+          if (stage.type === 'dispatch') {
+            await syncWorkOrderDispatch(tx, wo, {
+              dispatchedOn: input.completedOn,
+              qty: input.receivedQty - input.rejectedQty,
+              createdBy: req.auth!.adminId,
+            });
+          }
           break;
         }
         case 'hold':
@@ -365,6 +408,7 @@ export const planningService = {
           break;
         case 'reopen':
           patch = { status: 'in_progress', completedOn: null };
+          if (stage.type === 'dispatch') await syncWorkOrderDispatch(tx, wo, null);
           break;
       }
 

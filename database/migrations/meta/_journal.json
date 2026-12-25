@@ -15,6 +15,20 @@
       "when": 1798191215578,
       "tag": "0001_production_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798199324090,
+      "tag": "0002_sales_purchase_production",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798201704678,
+      "tag": "0003_stock_and_invoices",
+      "breakpoints": true
     }
   ]
 }

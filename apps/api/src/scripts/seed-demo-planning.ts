@@ -7,10 +7,10 @@
  * S-1269 and SR-0261 are transcribed from the client's own route cards. Everything numbered
  * DEMO-xx is invented, with dates relative to today so the board always shows a realistic mix.
  */
-import { like } from 'drizzle-orm';
+import { and, eq, like, notExists } from 'drizzle-orm';
 import { nameRoute, type HoldReason, type StageType } from '@akshar/shared';
 import { db, pool } from '../database/db.js';
-import { workOrders, workOrderStages } from '../database/schema.js';
+import { materialIssueLines, stockCounts, stockLots, workOrders, workOrderStages } from '../database/schema.js';
 
 type Header = typeof workOrders.$inferInsert;
 type StageInsert = Partial<typeof workOrderStages.$inferInsert>;
@@ -356,6 +356,17 @@ async function demoCards(): Promise<void> {
 async function main(): Promise<void> {
   if (process.argv.includes('--remove')) {
     const removed = await db.delete(workOrders).where(like(workOrders.woNo, 'DEMO-%')).returning({ id: workOrders.id });
+    // Sample bar goes too, unless someone has since issued it to a real job.
+    await db
+      .delete(stockLots)
+      .where(
+        and(
+          like(stockLots.heatNo, 'DEMO-%'),
+          eq(stockLots.note, 'Sample data'),
+          notExists(db.select().from(materialIssueLines).where(eq(materialIssueLines.lotId, stockLots.id))),
+          notExists(db.select().from(stockCounts).where(eq(stockCounts.lotId, stockLots.id))),
+        ),
+      );
     console.log(`[demo] removed ${removed.length} DEMO- work orders`);
     return;
   }

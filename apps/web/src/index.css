@@ -92,3 +92,51 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Paper version of a page (components/common/print-document.tsx). Hidden on screen; on paper it
+   replaces everything else, always in black on white whatever the theme. */
+.print-document {
+  display: none;
+}
+@media print {
+  body:has(> .print-document) {
+    background: #fff !important;
+  }
+  body:has(> .print-document) > *:not(.print-document) {
+    display: none !important;
+  }
+  .print-document {
+    display: block;
+    font-size: 10px;
+    line-height: 1.35;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-document + .print-document {
+    break-before: page;
+  }
+  .print-document * {
+    color: inherit;
+    border-color: #000;
+  }
+  .print-document dl {
+    font-size: 10px;
+  }
+  .print-document table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-document th,
+  .print-document td {
+    border: 1px solid #000;
+    padding: 3px 4px;
+    vertical-align: top;
+  }
+  .print-document th {
+    background: #e8f0f7;
+  }
+  .print-document tr {
+    break-inside: avoid;
+  }
+}

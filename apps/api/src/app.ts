@@ -20,6 +20,13 @@ import { permissionsRouter } from './modules/permissions/permissions.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { planningRouter, workOrdersRouter } from './modules/planning/planning.routes.js';
+import { customersRouter, suppliersRouter } from './modules/parties/parties.routes.js';
+import { salesOrdersRouter } from './modules/sales/sales.routes.js';
+import { goodsReceiptsRouter, purchaseOrdersRouter } from './modules/purchase/purchase.routes.js';
+import { productionRouter } from './modules/production/production.routes.js';
+import { stockRouter, materialIssuesRouter } from './modules/stock/stock.routes.js';
+import { invoicesRouter } from './modules/invoices/invoices.routes.js';
+import { reportsRouter } from './modules/reports/reports.routes.js';
 import { apiRoute } from './utils/route-prefix.js';
 
 export function createApp(): Express {
@@ -96,6 +103,16 @@ export function createApp(): Express {
   app.use(apiRoute('/auth'), authRouter);
   app.use(apiRoute('/profile'), profileRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);
+  app.use(apiRoute('/customers'), customersRouter);
+  app.use(apiRoute('/sales-orders'), salesOrdersRouter);
+  app.use(apiRoute('/suppliers'), suppliersRouter);
+  app.use(apiRoute('/purchase-orders'), purchaseOrdersRouter);
+  app.use(apiRoute('/goods-receipts'), goodsReceiptsRouter);
+  app.use(apiRoute('/production'), productionRouter);
+  app.use(apiRoute('/stock'), stockRouter);
+  app.use(apiRoute('/material-issues'), materialIssuesRouter);
+  app.use(apiRoute('/invoices'), invoicesRouter);
+  app.use(apiRoute('/reports'), reportsRouter);
   app.use(apiRoute('/planning'), planningRouter);
   app.use(apiRoute('/work-orders'), workOrdersRouter);
   app.use(apiRoute('/users'), usersRouter);

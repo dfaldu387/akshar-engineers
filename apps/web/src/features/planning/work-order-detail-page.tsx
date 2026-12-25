@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, Pause, Pencil, Play, RotateCcw } from 'lucide-react';
+import { Ban, Check, PackageMinus, PackagePlus, Pause, Pencil, Play, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   HOLD_REASONS,
@@ -20,6 +20,7 @@ import { activitySummary } from '../../lib/activity';
 import { formatDateTime, formatDay, formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { PLANNING_KEY, planningService } from '../../services/planning.service';
+import { MaterialIssueForm } from '../stock/material-issue-form';
 import { StateBadge, plural, whereabouts } from './planning-parts';
 import { StageActionDialog, type FormAction } from './stage-action-dialog';
 import { WorkOrderFormDialog } from './work-order-form-dialog';
@@ -38,9 +39,12 @@ export function WorkOrderDetailPage() {
 function RouteCard({ wo }: { wo: WorkOrderDetail }) {
   const queryClient = useQueryClient();
   const canRecord = usePermission('planning.record');
+  const canOpenSales = usePermission('sales.view');
+  const canOpenStock = usePermission('stock.view');
+  const [material, setMaterial] = useState<'issue' | 'return' | null>(null);
   const [dialog, setDialog] = useState<FormAction | 'edit' | 'cancel' | null>(null);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: PLANNING_KEY });
+  const refresh = () => queryClient.invalidateQueries();
   const act = useMutation({
     mutationFn: ({ stage, input }: { stage: WorkOrderStage; input: StageActionInput }) =>
       planningService.act(wo.id, stage.id, input),
@@ -85,6 +89,20 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
             {wo.partName} · {wo.customerCode}
           </p>
         </div>
+        {open || wo.materialIssues.length ? (
+          <PermissionGuard allOf={['stock.record']}>
+            {wo.materialIssues.length ? (
+              <Button variant="outline" onClick={() => setMaterial('return')}>
+                <PackagePlus aria-hidden="true" /> Return material
+              </Button>
+            ) : null}
+            {open ? (
+              <Button variant="outline" onClick={() => setMaterial('issue')}>
+                <PackageMinus aria-hidden="true" /> Issue material
+              </Button>
+            ) : null}
+          </PermissionGuard>
+        ) : null}
         {open ? (
           <>
             <PermissionGuard allOf={['planning.delete']}>
@@ -101,6 +119,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
         ) : null}
       </div>
 
+      {material ? <MaterialIssueForm kind={material} woNo={wo.woNo} onClose={() => setMaterial(null)} /> : null}
       {current && wo.current ? (
         <section
           aria-label="Current stage"
@@ -190,8 +209,18 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
               </span>
             </Info>
             <Info label="Route card date">{formatDay(wo.cardDate)}</Info>
+            <Info label="Sales order">
+              {wo.salesOrder && canOpenSales ? (
+                <Link to={`/sales-orders/${wo.salesOrder.id}`} className="text-primary hover:underline">
+                  {wo.salesOrder.orderNo}
+                </Link>
+              ) : (
+                wo.salesOrder?.orderNo
+              )}
+            </Info>
             <Info label="PO No.">{wo.poNo}</Info>
             <Info label="PO date">{formatDay(wo.poDate)}</Info>
+            <Info label="Category">{wo.category.charAt(0).toUpperCase() + wo.category.slice(1)}</Info>
             <Info label="Part code">{wo.partCode}</Info>
             <Info label="Customer part code">{wo.customerPartCode}</Info>
             <Info label="Drawing No.">{wo.drawingNo}</Info>
@@ -208,6 +237,24 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
             <Info label="Heat No.">{wo.heatNo}</Info>
             <Info label="Issued weight">{wo.issuedKg === null ? null : `${wo.issuedKg} kg`}</Info>
             <Info label="Issued nos">{wo.issuedNos === null ? null : formatNumber(wo.issuedNos)}</Info>
+            <Info label="Issue slips">
+              {wo.materialIssues.length ? (
+                <span className="flex flex-wrap gap-x-3">
+                  {wo.materialIssues.map((m) => (
+                    <span key={m.id}>
+                      {canOpenStock ? (
+                        <Link to={`/material-issues/${m.id}`} className="text-primary hover:underline">
+                          {m.issueNo}
+                        </Link>
+                      ) : (
+                        m.issueNo
+                      )}
+                      {m.kind === 'return' ? ' (return)' : ''}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </Info>
             <div className="col-span-full">
               <Info label="Remarks">{wo.remarks}</Info>
             </div>

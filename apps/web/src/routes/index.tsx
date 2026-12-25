@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/layout/app-layout';
 import { FullPageSpinner } from '../components/common/full-page-spinner';
@@ -36,6 +36,91 @@ const ProfilePage = lazy(() => import('../features/profile/profile-page').then((
 const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
+
+/** Pages of the sales, purchase, production and reporting modules: path, permission, component. */
+const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType]> = [
+  [
+    '/sales-orders',
+    'sales.view',
+    lazy(() => import('../features/orders/orders-page').then((m) => ({ default: m.SalesOrdersPage }))),
+  ],
+  [
+    '/sales-orders/:orderId',
+    'sales.view',
+    lazy(() => import('../features/sales/sales-order-page').then((m) => ({ default: m.SalesOrderPage }))),
+  ],
+  [
+    '/customers',
+    'sales.view',
+    lazy(() => import('../features/orders/parties-page').then((m) => ({ default: m.CustomersPage }))),
+  ],
+  [
+    '/invoices',
+    'invoices.view',
+    lazy(() => import('../features/invoices/invoices-page').then((m) => ({ default: m.InvoicesPage }))),
+  ],
+  [
+    '/invoices/:invoiceId',
+    'invoices.view',
+    lazy(() => import('../features/invoices/invoice-page').then((m) => ({ default: m.InvoicePage }))),
+  ],
+  ['/stock', 'stock.view', lazy(() => import('../features/stock/stock-page').then((m) => ({ default: m.StockPage })))],
+  [
+    '/stock/:lotId',
+    'stock.view',
+    lazy(() => import('../features/stock/stock-lot-page').then((m) => ({ default: m.StockLotPage }))),
+  ],
+  [
+    '/material-issues',
+    'stock.view',
+    lazy(() => import('../features/stock/material-issues-page').then((m) => ({ default: m.MaterialIssuesPage }))),
+  ],
+  [
+    '/material-issues/:issueId',
+    'stock.view',
+    lazy(() => import('../features/stock/material-issues-page').then((m) => ({ default: m.MaterialIssuePage }))),
+  ],
+  [
+    '/purchase-orders',
+    'purchase.view',
+    lazy(() => import('../features/orders/orders-page').then((m) => ({ default: m.PurchaseOrdersPage }))),
+  ],
+  [
+    '/purchase-orders/:orderId',
+    'purchase.view',
+    lazy(() => import('../features/purchase/purchase-order-page').then((m) => ({ default: m.PurchaseOrderPage }))),
+  ],
+  [
+    '/goods-receipts',
+    'purchase.view',
+    lazy(() => import('../features/purchase/goods-receipts-page').then((m) => ({ default: m.GoodsReceiptsPage }))),
+  ],
+  [
+    '/goods-receipts/:receiptId',
+    'purchase.view',
+    lazy(() => import('../features/purchase/goods-receipts-page').then((m) => ({ default: m.GoodsReceiptPage }))),
+  ],
+  [
+    '/suppliers',
+    'purchase.view',
+    lazy(() => import('../features/orders/parties-page').then((m) => ({ default: m.SuppliersPage }))),
+  ],
+  [
+    '/production-log',
+    'production.view',
+    lazy(() => import('../features/production/production-log-page').then((m) => ({ default: m.ProductionLogPage }))),
+  ],
+  [
+    '/machine-plan',
+    'production.view',
+    lazy(() => import('../features/production/machine-plan-page').then((m) => ({ default: m.MachinePlanPage }))),
+  ],
+  [
+    '/reports',
+    'reports.view',
+    lazy(() => import('../features/reports/reports-page').then((m) => ({ default: m.ReportsPage }))),
+  ],
+];
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<FullPageSpinner label="Loading page" />}>{children}</Suspense>;
@@ -116,6 +201,19 @@ export function AppRoutes() {
               </RequirePermission>
             }
           />
+          {MODULE_PAGES.map(([path, permission, Page]) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <RequirePermission permissions={[permission]}>
+                  <Lazy>
+                    <Page />
+                  </Lazy>
+                </RequirePermission>
+              }
+            />
+          ))}
           <Route
             path="/users"
             element={

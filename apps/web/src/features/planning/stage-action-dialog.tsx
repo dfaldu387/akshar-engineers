@@ -3,7 +3,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   HOLD_REASONS,
+  REJECTION_REASONS,
+  REJECTION_REASON_LABELS,
+  defaultRejectionReason,
   stageActionSchema,
+  type RejectionReason,
   type StageActionInput,
   type WorkOrderDetail,
   type WorkOrderStage,
@@ -30,7 +34,9 @@ type FieldName =
   | 'reportNo'
   | 'note'
   | 'reason';
-type FormValues = { action: FormAction } & Record<FieldName, string>;
+type FormValues = { action: FormAction } & Record<FieldName, string> & {
+    rejections?: Partial<Record<RejectionReason, string>>;
+  };
 
 const TITLES: Record<FormAction, string> = { start: 'Start', complete: 'Complete', hold: 'Put on hold:' };
 
@@ -154,6 +160,23 @@ export function StageActionDialog({
                 required: true,
                 hint: received >= rejected ? `${received - rejected} good pieces move on` : undefined,
               })}
+              {rejected > 0 ? (
+                <fieldset className="col-span-full rounded-lg border border-border p-3">
+                  <legend className="px-1 text-xs font-medium">Cause of rejection</legend>
+                  <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+                    {REJECTION_REASONS.map((r) => (
+                      <label key={r} className="flex flex-col justify-end gap-1 text-xs text-muted-foreground">
+                        {REJECTION_REASON_LABELS[r]}
+                        <Input type="number" min={0} {...register(`rejections.${r}`, { shouldUnregister: true })} />
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Used in the rejection register. Left blank, all {rejected} count as “
+                    {REJECTION_REASON_LABELS[defaultRejectionReason(stage.type)]}”.
+                  </p>
+                </fieldset>
+              ) : null}
               {machining ? field('totalTimeMin', 'Total time (min)', { type: 'number' }) : null}
               {machining ? field('weightAfter', 'Weight after (kg)', { type: 'number', step: '0.001' }) : null}
               {field('reportNo', 'Report No.')}

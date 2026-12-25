@@ -1,3 +1,4 @@
+import type { PartCategory, RejectionReason } from '../constants/erp.js';
 import type { HoldReason, JobState, StageType } from '../constants/planning.js';
 
 export type StageStatus = 'pending' | 'in_progress' | 'on_hold' | 'done';
@@ -53,6 +54,8 @@ export interface WorkOrderStage {
   rejectedQty: number | null;
   totalTimeMin: number | null;
   weightAfter: number | null;
+  /** Rejected pieces by cause; null when none were rejected or the split was not recorded. */
+  rejections: Partial<Record<RejectionReason, number>> | null;
   /** (cycle time × received) ÷ total time, as printed on the route card. */
   efficiency: number | null;
   reportNo: string | null;
@@ -63,6 +66,9 @@ export interface WorkOrderStage {
 }
 
 export interface WorkOrderDetail extends WorkOrderListItem {
+  category: PartCategory;
+  /** The sales order this card was raised from, if any. */
+  salesOrder: { id: string; orderNo: string } | null;
   poDate: string | null;
   cardDate: string;
   partCode: string | null;
@@ -77,6 +83,8 @@ export interface WorkOrderDetail extends WorkOrderListItem {
   heatNo: string | null;
   issuedKg: number | null;
   issuedNos: number | null;
+  /** Issues and returns recorded from stock. While there are any, the issued material above is worked out from them. */
+  materialIssues: Array<{ id: string; issueNo: string; issuedOn: string; kind: 'issue' | 'return' }>;
   remarks: string | null;
   createdBy: string | null;
   createdAt: string;
