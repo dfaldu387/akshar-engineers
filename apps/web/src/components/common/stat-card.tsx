@@ -18,18 +18,17 @@ interface StatCardProps {
 export function StatCard({ label, value, icon: Icon, tone, hint, trend, loading }: StatCardProps) {
   const t = TONE_CLASSES[tone];
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift">
-      <div
-        className={cn('pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-[0.12] blur-sm', t.bar)}
-        aria-hidden="true"
-      />
+    <div className="group relative overflow-hidden rounded-lg border border-border bg-card px-4 py-3 shadow-panel">
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-muted-foreground">{label}</p>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
           {loading || value === undefined ? (
-            <Skeleton className="mt-3 h-9 w-24" />
+            <Skeleton className="mt-1 h-7 w-16" />
           ) : (
-            <p className="mt-2 text-3xl font-bold tracking-tight text-foreground" data-testid="stat-value">
+            <p
+              className="mt-0.5 text-3xl font-semibold tabular-nums tracking-tight text-foreground"
+              data-testid="stat-value"
+            >
               {formatNumber(value)}
             </p>
           )}
@@ -48,10 +47,10 @@ export function StatCard({ label, value, icon: Icon, tone, hint, trend, loading 
           {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
         </div>
         <div
-          className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl shadow-sm', t.solid)}
+          className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', t.soft, t.text)}
           aria-hidden="true"
         >
-          <Icon className="size-5" />
+          <Icon className="size-4" />
         </div>
       </div>
     </div>

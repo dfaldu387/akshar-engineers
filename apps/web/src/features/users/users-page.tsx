@@ -83,7 +83,8 @@ export function UsersPage() {
   });
 
   const toggleStatus = useMutation({
-    mutationFn: (u: AdminListItem) => usersService.update(u.id, { status: u.status === 'active' ? 'inactive' : 'active' }),
+    mutationFn: (u: AdminListItem) =>
+      usersService.update(u.id, { status: u.status === 'active' ? 'inactive' : 'active' }),
     onSuccess: (_res, u) => {
       toast.success(u.status === 'active' ? `${u.fullName} deactivated` : `${u.fullName} activated`);
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
@@ -108,7 +109,11 @@ export function UsersPage() {
               toggleStatus.mutate(u);
             }}
           >
-            {active ? <UserX aria-hidden="true" className="text-amber-600 dark:text-amber-400" /> : <UserCheck aria-hidden="true" className="text-emerald-600 dark:text-emerald-400" />}
+            {active ? (
+              <UserX aria-hidden="true" className="text-amber-600 dark:text-amber-400" />
+            ) : (
+              <UserCheck aria-hidden="true" className="text-emerald-600 dark:text-emerald-400" />
+            )}
           </Button>
         </PermissionGuard>
         <PermissionGuard allOf={['users.edit']}>
@@ -206,7 +211,7 @@ export function UsersPage() {
   const total = users.data?.meta?.total ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="User Management"
         description="Admin accounts that can sign in to this panel, with their roles and status."
@@ -254,51 +259,65 @@ export function UsersPage() {
           <ErrorState message={users.error.message} onRetry={() => users.refetch()} />
         ) : (
           <>
-          <div className="hidden md:block">
-          <DataTable<AdminListItem>
-            caption="Admin users"
-            rows={users.data?.data ?? []}
-            isLoading={users.isPending}
-            rowKey={(u) => u.id}
-            columns={columns}
-            emptyState={
-              <EmptyState
-                title={debouncedSearch || status || roleId ? 'No users match these filters' : 'No admin users yet'}
-                description={
-                  debouncedSearch || status || roleId ? 'Try a different search or clear the filters.' : undefined
+            <div className="hidden md:block">
+              <DataTable<AdminListItem>
+                caption="Admin users"
+                rows={users.data?.data ?? []}
+                isLoading={users.isPending}
+                rowKey={(u) => u.id}
+                columns={columns}
+                emptyState={
+                  <EmptyState
+                    title={debouncedSearch || status || roleId ? 'No users match these filters' : 'No admin users yet'}
+                    description={
+                      debouncedSearch || status || roleId ? 'Try a different search or clear the filters.' : undefined
+                    }
+                  />
                 }
               />
-            }
-          />
-          </div>
-          <div className="space-y-3 p-4 md:hidden">
-            {users.isPending ? <LoadingSkeleton rows={3} /> : (users.data?.data ?? []).length === 0 ? (
-              <EmptyState title={debouncedSearch || status || roleId ? 'No users match these filters' : 'No admin users yet'} />
-            ) : (
-              (users.data?.data ?? []).map((u) => (
-                <div key={u.id} className="rounded-2xl border border-border bg-card p-4 shadow-card">
-                  <div className="flex items-start gap-3">
-                    <UserAvatar name={u.fullName} src={u.avatarUrl} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-foreground">
-                        {u.fullName}
-                        {u.id === admin?.id ? <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span> : null}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+            </div>
+            <div className="space-y-3 p-4 md:hidden">
+              {users.isPending ? (
+                <LoadingSkeleton rows={3} />
+              ) : (users.data?.data ?? []).length === 0 ? (
+                <EmptyState
+                  title={debouncedSearch || status || roleId ? 'No users match these filters' : 'No admin users yet'}
+                />
+              ) : (
+                (users.data?.data ?? []).map((u) => (
+                  <div key={u.id} className="rounded-2xl border border-border bg-card p-4 shadow-panel">
+                    <div className="flex items-start gap-3">
+                      <UserAvatar name={u.fullName} src={u.avatarUrl} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-foreground">
+                          {u.fullName}
+                          {u.id === admin?.id ? (
+                            <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span>
+                          ) : null}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+                      </div>
+                      <StatusBadge status={u.status} />
                     </div>
-                    <StatusBadge status={u.status} />
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {u.roles.length ? (
+                        u.roles.map((r) => (
+                          <Badge key={r.id} tone={r.slug === 'super-admin' ? 'primary' : 'neutral'}>
+                            {r.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">No roles</span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+                      <span className="text-xs text-muted-foreground">Last login {formatRelative(u.lastLoginAt)}</span>
+                      {rowActions(u)}
+                    </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    {u.roles.length ? u.roles.map((r) => <Badge key={r.id} tone={r.slug === 'super-admin' ? 'primary' : 'neutral'}>{r.name}</Badge>) : <span className="text-xs text-muted-foreground">No roles</span>}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-                    <span className="text-xs text-muted-foreground">Last login {formatRelative(u.lastLoginAt)}</span>
-                    {rowActions(u)}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
           </>
         )}
         {users.data?.meta ? <Pagination meta={{ ...users.data.meta, total }} onPageChange={setPage} /> : null}

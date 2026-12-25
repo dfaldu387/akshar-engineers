@@ -60,7 +60,7 @@ describe('PermissionMatrix', () => {
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
     expect(headers).toEqual(expect.arrayContaining(['View', 'Create', 'Edit', 'Delete', 'Assign']));
     const usersRow = screen.getByRole('rowheader', { name: /User Management/ }).closest('tr')!;
-    expect(within(usersRow).getAllByLabelText('Not applicable')).toHaveLength(3);
+    expect(within(usersRow).getAllByLabelText('Not applicable')).toHaveLength(4);
   });
 
   it('a module row toggles all of its permissions at once', async () => {

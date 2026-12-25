@@ -15,6 +15,15 @@ const ResetPasswordPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 );
+const PlanningPage = lazy(() =>
+  import('../features/planning/planning-page').then((m) => ({ default: m.PlanningPage })),
+);
+const WorkOrdersPage = lazy(() =>
+  import('../features/planning/work-orders-page').then((m) => ({ default: m.WorkOrdersPage })),
+);
+const WorkOrderDetailPage = lazy(() =>
+  import('../features/planning/work-order-detail-page').then((m) => ({ default: m.WorkOrderDetailPage })),
+);
 const UsersPage = lazy(() => import('../features/users/users-page').then((m) => ({ default: m.UsersPage })));
 const RolesPage = lazy(() => import('../features/roles/roles-page').then((m) => ({ default: m.RolesPage })));
 const RoleDetailPage = lazy(() =>
@@ -73,6 +82,36 @@ export function AppRoutes() {
               <RequirePermission permissions={['dashboard.view']}>
                 <Lazy>
                   <DashboardPage />
+                </Lazy>
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/planning"
+            element={
+              <RequirePermission permissions={['planning.view']}>
+                <Lazy>
+                  <PlanningPage />
+                </Lazy>
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/work-orders"
+            element={
+              <RequirePermission permissions={['planning.view']}>
+                <Lazy>
+                  <WorkOrdersPage />
+                </Lazy>
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/work-orders/:workOrderId"
+            element={
+              <RequirePermission permissions={['planning.view']}>
+                <Lazy>
+                  <WorkOrderDetailPage />
                 </Lazy>
               </RequirePermission>
             }

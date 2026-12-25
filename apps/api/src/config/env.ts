@@ -22,7 +22,7 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().optional().default(''),
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_AVATAR_BYTES: z.coerce.number().int().min(10_000).max(10_000_000).default(2_097_152),
-  APP_NAME: z.string().default('Akshar Engineering'),
+  APP_NAME: z.string().default('Akshar Engineers'),
 });
 
 export type Env = z.infer<typeof envSchema>;

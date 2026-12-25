@@ -5,11 +5,11 @@ export const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(f
   { className, ...props },
   ref,
 ) {
-  return <div ref={ref} className={cn('card-surface', className)} {...props} />;
+  return <div ref={ref} className={cn('rounded-lg border border-border bg-card shadow-panel', className)} {...props} />;
 });
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1 p-5 pb-3', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-0.5 px-4 py-3', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
@@ -21,11 +21,14 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('p-5 pt-2', className)} {...props} />;
+  return <div className={cn('p-4 pt-1', className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('flex items-center justify-end gap-2 border-t border-border px-5 py-3', className)} {...props} />
+    <div
+      className={cn('flex items-center justify-end gap-2 border-t border-border px-4 py-2.5', className)}
+      {...props}
+    />
   );
 }

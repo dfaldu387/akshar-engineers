@@ -4,7 +4,7 @@ import { Badge } from '../ui/badge';
 import { cn } from '../../lib/utils';
 import type { PermissionGroup } from '../../services/permissions.service';
 
-export const MATRIX_ACTIONS = ['view', 'create', 'edit', 'delete', 'assign'] as const;
+export const MATRIX_ACTIONS = ['view', 'create', 'edit', 'delete', 'assign', 'record'] as const;
 type MatrixAction = (typeof MATRIX_ACTIONS)[number];
 const ACTION_LABEL: Record<MatrixAction, string> = {
   view: 'View',
@@ -12,6 +12,7 @@ const ACTION_LABEL: Record<MatrixAction, string> = {
   edit: 'Edit',
   delete: 'Delete',
   assign: 'Assign',
+  record: 'Record',
 };
 
 interface PermissionMatrixProps {
@@ -21,7 +22,7 @@ interface PermissionMatrixProps {
   readOnly?: boolean;
 }
 
-const BOX = 'size-5 accent-[#6C4CE6] disabled:cursor-not-allowed';
+const BOX = 'size-4 accent-primary disabled:cursor-not-allowed';
 
 /**
  * Module × action grid. On desktop it is a table; below md each module row becomes a stacked card
@@ -45,7 +46,7 @@ export function PermissionMatrix({ groups, selected, onChange, readOnly }: Permi
   return (
     <div className="overflow-hidden rounded-2xl border border-border">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-accent/40 px-4 py-3">
-        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-foreground">
+        <label className="flex min-h-8 items-center gap-2.5 text-sm font-semibold text-foreground">
           <Checkbox
             aria-label="Select all permissions"
             className={BOX}
@@ -86,9 +87,12 @@ export function PermissionMatrix({ groups, selected, onChange, readOnly }: Permi
             const count = ids.filter((id) => selected.has(id)).length;
             return (
               <tr key={group.module} className="block p-4 transition-colors hover:bg-accent/30 md:table-row md:p-0">
-                <th scope="row" className="block pb-3 text-left font-semibold text-foreground md:table-cell md:px-4 md:py-3 md:pb-3 md:font-medium">
+                <th
+                  scope="row"
+                  className="block pb-3 text-left font-semibold text-foreground md:table-cell md:px-4 md:py-1.5 md:pb-1.5 md:font-medium"
+                >
                   <div className="flex items-center justify-between gap-3">
-                    <label className="flex min-h-11 items-center gap-3">
+                    <label className="flex min-h-8 items-center gap-2.5">
                       <Checkbox
                         aria-label={`Select all ${group.category} permissions`}
                         className={BOX}
@@ -112,7 +116,7 @@ export function PermissionMatrix({ groups, selected, onChange, readOnly }: Permi
                     <td
                       key={action}
                       data-label={ACTION_LABEL[action]}
-                      className="flex min-h-11 items-center justify-between py-1 before:text-sm before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:px-3 md:py-3 md:text-center md:before:content-none"
+                      className="flex min-h-11 items-center justify-between py-1 before:text-sm before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:px-3 md:py-1.5 md:text-center md:before:content-none"
                     >
                       {perm ? (
                         <Checkbox
@@ -123,7 +127,10 @@ export function PermissionMatrix({ groups, selected, onChange, readOnly }: Permi
                           onChange={(e) => toggle([perm.id], e.target.checked)}
                         />
                       ) : (
-                        <span className="ml-auto pr-1 text-muted-foreground md:ml-0 md:pr-0" aria-label="Not applicable">
+                        <span
+                          className="ml-auto pr-1 text-muted-foreground md:ml-0 md:pr-0"
+                          aria-label="Not applicable"
+                        >
                           –
                         </span>
                       )}

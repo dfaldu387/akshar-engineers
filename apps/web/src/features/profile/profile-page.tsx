@@ -51,7 +51,11 @@ export function ProfilePage() {
   const canView = can('profile.view');
   const canEdit = can('profile.edit');
 
-  const profile = useQuery({ queryKey: ['profile'], queryFn: async () => (await profileService.get()).data, enabled: canView });
+  const profile = useQuery({
+    queryKey: ['profile'],
+    queryFn: async () => (await profileService.get()).data,
+    enabled: canView,
+  });
 
   const requested = params.get('tab');
   const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : 'personal';
@@ -60,15 +64,17 @@ export function ProfilePage() {
   if (!canView) return null;
   const data = profile.data;
   return (
-    <div className="space-y-6">
-      <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-card">
-        <div className="relative h-28 bg-brand-gradient sm:h-36" aria-hidden="true">
-          <div className="absolute -right-10 -top-12 size-48 rounded-full bg-white/15 blur-2xl" />
-        </div>
-        <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-4">
+      <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-panel">
+        <div className="relative h-16 bg-brand-gradient" aria-hidden="true"></div>
+        <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-end gap-4">
-            <div className="-mt-12 shrink-0 rounded-2xl bg-card p-1 shadow-lift sm:-mt-14">
-              <UserAvatar name={data?.fullName ?? admin?.fullName ?? ''} src={data?.avatarUrl ?? admin?.avatarUrl ?? null} size="lg" />
+            <div className="-mt-8 shrink-0 rounded-2xl bg-card p-1 shadow-lift">
+              <UserAvatar
+                name={data?.fullName ?? admin?.fullName ?? ''}
+                src={data?.avatarUrl ?? admin?.avatarUrl ?? null}
+                size="lg"
+              />
             </div>
             <div className="min-w-0 pb-1">
               {data ? (
@@ -92,7 +98,11 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <div role="tablist" aria-label="Profile sections" className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5">
+      <div
+        role="tablist"
+        aria-label="Profile sections"
+        className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5"
+      >
         {TABS.map(({ id, label, icon: Icon }) => {
           const selected = tab === id;
           return (
@@ -105,8 +115,10 @@ export function ProfilePage() {
               aria-controls={`profile-panel-${id}`}
               onClick={() => selectTab(id)}
               className={cn(
-                'flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                selected ? 'bg-brand-gradient text-white shadow-lift' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                'flex min-h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                selected
+                  ? 'bg-brand-gradient text-white shadow-lift'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
               )}
             >
               <Icon className="size-4" aria-hidden="true" />
@@ -121,7 +133,12 @@ export function ProfilePage() {
       ) : profile.isError ? (
         <ErrorState message={profile.error.message} onRetry={() => profile.refetch()} />
       ) : data ? (
-        <div role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} className="animate-fade-in">
+        <div
+          role="tabpanel"
+          id={`profile-panel-${tab}`}
+          aria-labelledby={`profile-tab-${tab}`}
+          className="animate-fade-in"
+        >
           {tab === 'personal' ? (
             <div className="grid min-w-0 gap-6 xl:grid-cols-3">
               <div className="min-w-0 xl:col-span-2">
@@ -141,7 +158,9 @@ export function ProfilePage() {
               <div className="min-w-0 xl:col-span-2">
                 <LoginHistoryCard />
               </div>
-              <div className="min-w-0"><ActivityCard profile={data} /></div>
+              <div className="min-w-0">
+                <ActivityCard profile={data} />
+              </div>
             </div>
           ) : null}
         </div>

@@ -19,6 +19,7 @@ import { rolesRouter } from './modules/roles/roles.routes.js';
 import { permissionsRouter } from './modules/permissions/permissions.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
+import { planningRouter, workOrdersRouter } from './modules/planning/planning.routes.js';
 import { apiRoute } from './utils/route-prefix.js';
 
 export function createApp(): Express {
@@ -95,6 +96,8 @@ export function createApp(): Express {
   app.use(apiRoute('/auth'), authRouter);
   app.use(apiRoute('/profile'), profileRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);
+  app.use(apiRoute('/planning'), planningRouter);
+  app.use(apiRoute('/work-orders'), workOrdersRouter);
   app.use(apiRoute('/users'), usersRouter);
   app.use(apiRoute('/roles'), rolesRouter);
   app.use(apiRoute('/permissions'), permissionsRouter);

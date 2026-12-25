@@ -76,7 +76,7 @@ export function RolesPage() {
   const filtered = debouncedSearch !== '' || isActive !== '';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Roles"
         description="Group permissions into roles, then assign roles to admin users. Access is always checked by the server."
@@ -95,7 +95,7 @@ export function RolesPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 md:flex-row md:items-center md:justify-between">
         <SearchInput value={search} onChange={setSearch} placeholder="Search roles" label="Search roles" />
         <FilterDropdown
           label="Status"
@@ -122,7 +122,11 @@ export function RolesPage() {
           <EmptyState
             icon={ShieldCheck}
             title={filtered ? 'No roles match these filters' : 'No roles yet'}
-            description={filtered ? 'Try another search or clear the status filter.' : 'Create a role to start grouping permissions.'}
+            description={
+              filtered
+                ? 'Try another search or clear the status filter.'
+                : 'Create a role to start grouping permissions.'
+            }
           />
         </div>
       ) : (
@@ -167,19 +171,35 @@ export function RolesPage() {
   );
 }
 
-function RoleCard({ role, index, onEdit, onDelete }: { role: RoleListItem; index: number; onEdit: () => void; onDelete: () => void }) {
+function RoleCard({
+  role,
+  index,
+  onEdit,
+  onDelete,
+}: {
+  role: RoleListItem;
+  index: number;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const tone = TONE_CLASSES[roleTone(role.slug, index)];
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift">
-      <div className={cn('h-1.5', tone.bar)} aria-hidden="true" />
-      <div className="flex flex-1 flex-col gap-4 p-5">
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-panel ">
+      <div className={cn('h-0.5', tone.bar)} aria-hidden="true" />
+      <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl shadow-sm', tone.solid)} aria-hidden="true">
-              <ShieldCheck className="size-5" />
+            <span
+              className={cn('flex size-8 shrink-0 items-center justify-center rounded-xl shadow-sm', tone.solid)}
+              aria-hidden="true"
+            >
+              <ShieldCheck className="size-4" />
             </span>
             <div className="min-w-0">
-              <Link to={`/roles/${role.id}`} className="block truncate font-semibold text-foreground hover:text-primary hover:underline">
+              <Link
+                to={`/roles/${role.id}`}
+                className="block truncate font-semibold text-foreground hover:text-primary hover:underline"
+              >
                 {role.name}
               </Link>
               <div className="mt-1 flex flex-wrap gap-1">
@@ -194,7 +214,7 @@ function RoleCard({ role, index, onEdit, onDelete }: { role: RoleListItem; index
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`More options for ${role.name}`}
             >
               <MoreHorizontal className="size-5" aria-hidden="true" />
@@ -224,7 +244,9 @@ function RoleCard({ role, index, onEdit, onDelete }: { role: RoleListItem; index
           </DropdownMenu>
         </div>
 
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">{role.description ?? 'No description provided.'}</p>
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">
+          {role.description ?? 'No description provided.'}
+        </p>
 
         <div className="grid grid-cols-2 gap-3">
           <Stat icon={Users} label="Admins" value={role.adminCount} className={tone.text} />
@@ -251,13 +273,23 @@ function RoleCard({ role, index, onEdit, onDelete }: { role: RoleListItem; index
   );
 }
 
-function Stat({ icon: Icon, label, value, className }: { icon: typeof Users; label: string; value: number; className: string }) {
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  className,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: number;
+  className: string;
+}) {
   return (
     <div className="rounded-xl bg-muted/60 px-3 py-2.5">
       <p className={cn('flex items-center gap-1.5 text-xs font-medium', className)}>
         <Icon className="size-3.5" aria-hidden="true" /> {label}
       </p>
-      <p className="mt-0.5 text-xl font-bold tabular-nums text-foreground">{value}</p>
+      <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   );
 }

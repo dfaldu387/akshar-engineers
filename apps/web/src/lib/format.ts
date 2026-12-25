@@ -6,6 +6,16 @@ export function formatDate(iso: string | null | undefined): string {
   return iso ? dateFormatter.format(new Date(iso)) : '—';
 }
 
+/** Formats a YYYY-MM-DD calendar date as DD-MM-YYYY, the way the shop writes it, with no time zone shift. */
+export function formatDay(day: string | null | undefined): string {
+  return day ? day.split('-').reverse().join('-') : '—';
+}
+
+/** Today's date at the shop (IST) as YYYY-MM-DD, for date inputs. */
+export function shopToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   return iso ? dateTimeFormatter.format(new Date(iso)) : '—';
 }

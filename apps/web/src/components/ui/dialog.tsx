@@ -22,7 +22,7 @@ export function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-slate-900/40" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border bg-card shadow-popover animate-dialog-in will-change-transform focus:outline-none',
+          'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border bg-card shadow-overlay animate-dialog-in will-change-transform focus:outline-none',
           widths[size],
           className,
         )}
@@ -39,7 +39,7 @@ export function DialogContent({
 
 export function DialogHeader({ title, description }: { title: string; description?: string }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-border px-6 py-4 pr-12">
+    <div className="flex flex-col gap-1 border-b border-border px-5 py-3 pr-12">
       <DialogPrimitive.Title className="text-base font-semibold text-foreground">{title}</DialogPrimitive.Title>
       {description ? (
         <DialogPrimitive.Description className="text-sm text-muted-foreground">
@@ -53,11 +53,11 @@ export function DialogHeader({ title, description }: { title: string; descriptio
 }
 
 export function DialogBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex-1 overflow-y-auto px-6 py-5', className)}>{children}</div>;
+  return <div className={cn('flex-1 overflow-y-auto px-5 py-4', className)}>{children}</div>;
 }
 
 export function DialogFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-6 py-3">{children}</div>
+    <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-5 py-2.5">{children}</div>
   );
 }

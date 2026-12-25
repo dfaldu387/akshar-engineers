@@ -17,7 +17,7 @@ export function FormField({ label, error, hint, required, children, className, e
   const id = children.props.id ?? autoId;
   const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined;
   return (
-    <div className={`space-y-1.5 ${className ?? ''}`}>
+    <div className={`space-y-1 ${className ?? ''}`}>
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>
           {label}

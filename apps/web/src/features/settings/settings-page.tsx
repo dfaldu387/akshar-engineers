@@ -14,7 +14,7 @@ export function SettingsPage() {
     queryFn: async () => (await settingsService.system()).data,
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title="Settings" description="System information and the security policy enforced by the API." />
       {info.isPending ? (
         <LoadingSkeleton rows={4} />

@@ -25,14 +25,14 @@ export function DataTable<T>({ columns, rows, rowKey, caption, isLoading, emptyS
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="border-b border-border bg-muted/70 text-xs text-muted-foreground">
           <tr>
             {columns.map((c) => (
               <th
                 key={c.key}
                 scope="col"
                 className={cn(
-                  'px-5 py-3 font-medium',
+                  'whitespace-nowrap px-3 py-2 font-semibold',
                   c.className,
                   c.hideBelow === 'md' && 'hidden md:table-cell',
                   c.hideBelow === 'lg' && 'hidden lg:table-cell',
@@ -69,7 +69,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption, isLoading, emptyS
                   <td
                     key={c.key}
                     className={cn(
-                      'px-5 py-3 align-middle text-foreground',
+                      'px-3 py-2 align-middle text-foreground',
                       c.className,
                       c.hideBelow === 'md' && 'hidden md:table-cell',
                       c.hideBelow === 'lg' && 'hidden lg:table-cell',

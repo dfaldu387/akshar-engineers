@@ -8,6 +8,13 @@
       "when": 1798181031746,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798191215578,
+      "tag": "0001_production_planning",
+      "breakpoints": true
     }
   ]
 }

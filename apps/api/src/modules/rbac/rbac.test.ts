@@ -11,6 +11,8 @@ import {
 
 const MODULE_ENDPOINTS = [
   '/api/v1/dashboard/summary',
+  '/api/v1/planning/board',
+  '/api/v1/work-orders',
   '/api/v1/users',
   '/api/v1/roles',
   '/api/v1/permissions/grouped',
@@ -330,7 +332,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       );
       const grouped = await superA.get('/api/v1/permissions/grouped');
       const modules = grouped.body.data.map((g: { module: string }) => g.module);
-      expect(modules).toEqual(['dashboard', 'users', 'roles', 'permissions', 'profile', 'settings']);
+      expect(modules).toEqual(['dashboard', 'planning', 'users', 'roles', 'permissions', 'profile', 'settings']);
     });
   });
 
@@ -413,7 +415,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       expect(summary.body.data.totals.activeUsers + summary.body.data.totals.inactiveUsers).toBe(
         summary.body.data.totals.adminUsers,
       );
-      expect(summary.body.data.totals.permissions).toBe(15);
+      expect(summary.body.data.totals.permissions).toBe(20);
       expect(summary.body.data.roleDistribution.find((r: { name: string }) => r.name === 'Super Admin')).toBeTruthy();
     });
 

@@ -5,6 +5,8 @@ export interface Crumb {
 
 const LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
+  planning: 'Planning Board',
+  'work-orders': 'Work Orders',
   users: 'User Management',
   roles: 'Roles',
   permissions: 'Permission Catalogue',
@@ -13,6 +15,8 @@ const LABELS: Record<string, string> = {
 };
 
 const SECTION_PARENTS: Record<string, Crumb> = {
+  planning: { label: 'Production' },
+  'work-orders': { label: 'Production' },
   roles: { label: 'Role & Permissions' },
 };
 

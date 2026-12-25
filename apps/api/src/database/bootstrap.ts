@@ -1,22 +1,27 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import {
   DEFAULT_ROLES,
+  DEFAULT_STAGE_LIMITS,
   PERMISSION_DEFINITIONS,
   SUPER_ADMIN_ROLE_SLUG,
   resolveDefaultRolePermissions,
 } from '@akshar/shared';
 import { db, type Tx } from './db.js';
-import { permissions, rolePermissions, roles } from './schema.js';
+import { permissions, rolePermissions, roles, stageLimits } from './schema.js';
 
 /**
  * Idempotent catalogue + default role bootstrap. Safe to run on every deploy:
  *  - permissions are upserted by key;
  *  - default roles are created when missing (existing custom edits are kept);
+ *  - permissions new to the catalogue are granted to the default roles that list them;
  *  - the Super Admin role is always re-synchronised to the full catalogue.
  */
 export async function ensureCatalogAndDefaultRoles(
   executor: typeof db | Tx = db,
 ): Promise<{ permissions: number; roles: number }> {
+  const known = new Set((await executor.select({ key: permissions.key }).from(permissions)).map((p) => p.key));
+  const newKeys = PERMISSION_DEFINITIONS.map((d) => d.key).filter((k) => !known.has(k));
+
   for (const def of PERMISSION_DEFINITIONS) {
     await executor
       .insert(permissions)
@@ -66,6 +71,16 @@ export async function ensureCatalogAndDefaultRoles(
           .values(rows.map((permissionId) => ({ roleId: role!.id, permissionId })))
           .onConflictDoNothing();
       }
+    } else {
+      // Only keys that did not exist before this run, so permissions an admin removed stay removed.
+      const defaults = resolveDefaultRolePermissions(def);
+      const added = newKeys.filter((k) => defaults.includes(k)).map((k) => idByKey.get(k)!);
+      if (added.length) {
+        await executor
+          .insert(rolePermissions)
+          .values(added.map((permissionId) => ({ roleId: role!.id, permissionId })))
+          .onConflictDoNothing();
+      }
     }
 
     if (def.slug === SUPER_ADMIN_ROLE_SLUG) {
@@ -80,6 +95,11 @@ export async function ensureCatalogAndDefaultRoles(
       }
     }
   }
+
+  await executor
+    .insert(stageLimits)
+    .values(Object.entries(DEFAULT_STAGE_LIMITS).map(([stageType, allowedDays]) => ({ stageType, allowedDays })))
+    .onConflictDoNothing();
 
   // Sanity: default role keys must exist in the catalogue.
   const unknown = DEFAULT_ROLES.flatMap((r) => resolveDefaultRolePermissions(r)).filter((k) => !idByKey.has(k));

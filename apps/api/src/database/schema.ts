@@ -2,8 +2,11 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
+  integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -238,7 +241,103 @@ export const notifications = pgTable(
   (t) => [index('notifications_admin_read_idx').on(t.adminId, t.readAt, t.createdAt)],
 );
 
+/* -------------------------------------------------------------------------- */
+/* production planning – work orders and their route                           */
+/* -------------------------------------------------------------------------- */
+
+const weight = (name: string) => numeric(name, { precision: 12, scale: 3, mode: 'number' });
+
+/** Header of the Process Route Card (F/PRD/04). Progress is derived from the stages, never stored here. */
+export const workOrders = pgTable(
+  'work_orders',
+  {
+    id: id(),
+    woNo: varchar('wo_no', { length: 30 }).notNull().unique(),
+    customerCode: varchar('customer_code', { length: 40 }).notNull(),
+    poNo: varchar('po_no', { length: 60 }),
+    poDate: date('po_date'),
+    cardDate: date('card_date').notNull(),
+    deliveryDate: date('delivery_date'),
+    partCode: varchar('part_code', { length: 60 }),
+    customerPartCode: varchar('customer_part_code', { length: 60 }),
+    partName: varchar('part_name', { length: 200 }).notNull(),
+    drawingNo: varchar('drawing_no', { length: 80 }),
+    drawingRev: varchar('drawing_rev', { length: 20 }),
+    rmSize: varchar('rm_size', { length: 80 }),
+    metal: varchar('metal', { length: 40 }).notNull(),
+    rawWeight: weight('raw_weight'),
+    finishWeight: weight('finish_weight'),
+    orderQty: integer('order_qty').notNull(),
+    jobQty: integer('job_qty').notNull(),
+    materialDescription: varchar('material_description', { length: 160 }),
+    batchNo: varchar('batch_no', { length: 60 }),
+    heatNo: varchar('heat_no', { length: 60 }),
+    issuedKg: weight('issued_kg'),
+    issuedNos: integer('issued_nos'),
+    remarks: text('remarks'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => admins.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('work_orders_delivery_idx').on(t.deliveryDate),
+    index('work_orders_customer_idx').on(t.customerCode),
+    check('work_orders_qty_chk', sql`${t.orderQty} > 0 and ${t.jobQty} > 0`),
+  ],
+);
+
+export const workOrderStages = pgTable(
+  'work_order_stages',
+  {
+    id: id(),
+    workOrderId: uuid('work_order_id')
+      .notNull()
+      .references(() => workOrders.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    type: varchar('type', { length: 20 }).notNull(),
+    name: varchar('name', { length: 40 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('pending'),
+    machineNo: varchar('machine_no', { length: 40 }),
+    operatorName: varchar('operator_name', { length: 80 }),
+    vendorName: varchar('vendor_name', { length: 120 }),
+    cycleTimeSec: integer('cycle_time_sec'),
+    startedOn: date('started_on'),
+    completedOn: date('completed_on'),
+    receivedQty: integer('received_qty'),
+    rejectedQty: integer('rejected_qty'),
+    totalTimeMin: integer('total_time_min'),
+    weightAfter: weight('weight_after'),
+    reportNo: varchar('report_no', { length: 60 }),
+    note: text('note'),
+    holdReason: varchar('hold_reason', { length: 20 }),
+    holdNote: text('hold_note'),
+    heldOn: date('held_on'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('work_order_stages_seq_uidx').on(t.workOrderId, t.sequence),
+    index('work_order_stages_open_idx')
+      .on(t.workOrderId, t.sequence)
+      .where(sql`${t.status} <> 'done'`),
+    check('work_order_stages_status_chk', sql`${t.status} in ('pending', 'in_progress', 'on_hold', 'done')`),
+    check('work_order_stages_done_chk', sql`${t.status} <> 'done' or ${t.completedOn} is not null`),
+    check('work_order_stages_hold_chk', sql`${t.status} <> 'on_hold' or ${t.holdReason} is not null`),
+    check('work_order_stages_qty_chk', sql`${t.rejectedQty} <= ${t.receivedQty}`),
+  ],
+);
+
+/** Days a job may spend in each stage type before the board flags it as stuck. */
+export const stageLimits = pgTable('stage_limits', {
+  stageType: varchar('stage_type', { length: 20 }).primaryKey(),
+  allowedDays: integer('allowed_days').notNull(),
+  updatedAt: updatedAt(),
+});
+
 export const schema = {
+  workOrders,
+  workOrderStages,
+  stageLimits,
   admins,
   roles,
   permissions,

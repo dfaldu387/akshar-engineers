@@ -24,10 +24,10 @@ export const openApiSpec = swaggerJsdoc({
   definition: {
     openapi: '3.0.3',
     info: {
-      title: 'Akshar Engineering – Super Admin API',
+      title: 'Akshar Engineers – ERP API',
       version: '1.0.0',
       description:
-        'REST API for the Super Admin Panel. Authentication uses HttpOnly cookies. ' +
+        'REST API for the Akshar Engineers ERP. Authentication uses HttpOnly cookies. ' +
         'Mutating requests that carry cookies must send the `X-CSRF-Token` header, ' +
         'matching the readable `csrf_token` cookie. Every response uses a `{ success, data | error }` envelope.',
     },
@@ -36,6 +36,7 @@ export const openApiSpec = swaggerJsdoc({
       { name: 'Authentication' },
       { name: 'Profile' },
       { name: 'Dashboard' },
+      { name: 'Planning' },
       { name: 'Users' },
       { name: 'Roles' },
       { name: 'Permissions' },

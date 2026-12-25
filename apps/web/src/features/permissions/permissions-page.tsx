@@ -13,7 +13,7 @@ export function PermissionsPage() {
     queryFn: async () => (await permissionsService.grouped()).data,
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Permission Catalogue"
         description="Every permission the system enforces. Assign them to roles from the Roles page."

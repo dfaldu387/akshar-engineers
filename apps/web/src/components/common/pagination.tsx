@@ -16,7 +16,7 @@ export function Pagination({
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-col gap-3 border-t border-border px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 border-t border-border px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-muted-foreground" aria-live="polite">
         Showing{' '}

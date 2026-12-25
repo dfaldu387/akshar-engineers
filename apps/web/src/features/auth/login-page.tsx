@@ -61,14 +61,23 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Welcome back" description="Sign in with your admin email and password.">
-      <form onSubmit={onSubmit} noValidate className="space-y-5" aria-describedby={formError ? 'login-error' : undefined}>
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="space-y-4"
+        aria-describedby={formError ? 'login-error' : undefined}
+      >
         {formError ? (
-          <div id="login-error" role="alert" className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-800 dark:text-red-300">
+          <div
+            id="login-error"
+            role="alert"
+            className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-800 dark:text-red-300"
+          >
             {formError}
           </div>
         ) : null}
         <FormField label="Email address" required error={formState.errors.email?.message}>
-          <Input type="email" autoComplete="username" inputMode="email" className="h-11" {...register('email')} />
+          <Input type="email" autoComplete="username" inputMode="email" {...register('email')} />
         </FormField>
         <FormField
           label="Password"
@@ -82,7 +91,7 @@ export function LoginPage() {
         >
           <PasswordInput {...register('password')} />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+        <label className="flex min-h-8 cursor-pointer items-center gap-3 text-sm text-foreground">
           <Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Remember my email on this device
         </label>

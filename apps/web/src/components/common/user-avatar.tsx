@@ -1,7 +1,7 @@
 import { cn } from '../../lib/utils';
 import { initials } from '../../lib/format';
 
-const sizes = { sm: 'size-7 text-xs', md: 'size-9 text-sm', lg: 'size-20 text-2xl' } as const;
+const sizes = { sm: 'size-7 text-xs', md: 'size-9 text-sm', lg: 'size-16 text-2xl' } as const;
 
 export function UserAvatar({
   name,

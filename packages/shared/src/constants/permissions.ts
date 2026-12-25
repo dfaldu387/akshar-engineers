@@ -3,11 +3,19 @@
  * convention. Adding a new module only requires appending entries here and
  * (for a migration) inserting the matching rows in the `permissions` table.
  */
-export const PERMISSION_MODULES = ['dashboard', 'users', 'roles', 'permissions', 'profile', 'settings'] as const;
+export const PERMISSION_MODULES = [
+  'dashboard',
+  'planning',
+  'users',
+  'roles',
+  'permissions',
+  'profile',
+  'settings',
+] as const;
 
 export type PermissionModule = (typeof PERMISSION_MODULES)[number];
 
-export const PERMISSION_ACTIONS = ['view', 'create', 'edit', 'delete', 'assign'] as const;
+export const PERMISSION_ACTIONS = ['view', 'create', 'edit', 'delete', 'assign', 'record'] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 export interface PermissionDefinition {
@@ -21,6 +29,7 @@ export interface PermissionDefinition {
 
 export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
   dashboard: 'Dashboard',
+  planning: 'Production Planning',
   users: 'User Management',
   roles: 'Role Management',
   permissions: 'Permission Management',
@@ -36,6 +45,46 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     category: PERMISSION_CATEGORIES.dashboard,
     label: 'View',
     description: 'View the dashboard and its statistics',
+  },
+  {
+    key: 'planning.view',
+    module: 'planning',
+    action: 'view',
+    category: PERMISSION_CATEGORIES.planning,
+    label: 'View',
+    description: 'View the planning board and work orders',
+  },
+  {
+    key: 'planning.create',
+    module: 'planning',
+    action: 'create',
+    category: PERMISSION_CATEGORIES.planning,
+    label: 'Create',
+    description: 'Raise work orders',
+  },
+  {
+    key: 'planning.edit',
+    module: 'planning',
+    action: 'edit',
+    category: PERMISSION_CATEGORIES.planning,
+    label: 'Edit',
+    description: 'Edit work order details and stage time limits',
+  },
+  {
+    key: 'planning.delete',
+    module: 'planning',
+    action: 'delete',
+    category: PERMISSION_CATEGORIES.planning,
+    label: 'Cancel',
+    description: 'Cancel work orders',
+  },
+  {
+    key: 'planning.record',
+    module: 'planning',
+    action: 'record',
+    category: PERMISSION_CATEGORIES.planning,
+    label: 'Record',
+    description: 'Record stage progress: start, complete, hold, resume and reopen',
   },
   {
     key: 'users.view',
