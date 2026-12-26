@@ -8,6 +8,7 @@ import {
   Factory,
   FileText,
   IndianRupee,
+  Layers,
   LayoutDashboard,
   PackageCheck,
   PackageMinus,
@@ -82,6 +83,7 @@ export const NAV_ITEMS: NavItem[] = [
     startOpen: true,
     permissions: [],
     children: [
+      { id: 'items', title: 'Parts & Materials', icon: Layers, to: '/items', permissions: ['stock.view'] },
       { id: 'stock', title: 'Material Stock', icon: Boxes, to: '/stock', permissions: ['stock.view'] },
       {
         id: 'material-issues',

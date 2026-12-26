@@ -19,6 +19,7 @@ import {
   type WorkOrderDetail,
 } from '@akshar/shared';
 import { FormDialog } from '../../components/common/form-dialog';
+import { ItemPicker } from '../../components/common/item-picker';
 import { FormField } from '../../components/common/form-field';
 import { Button } from '../../components/ui/button';
 import { Input, Select, Textarea } from '../../components/ui/input';
@@ -149,6 +150,25 @@ export function WorkOrderFormDialog({
       size="xl"
     >
       <div className="space-y-5">
+        <ItemPicker
+          madeHereOnly
+          onPick={(i) => {
+            const values = {
+              partName: i.name,
+              category: i.type,
+              partCode: i.code,
+              metal: i.metal,
+              rmSize: i.size,
+              rawWeight: i.rawWeight,
+              finishWeight: i.finishWeight,
+              drawingNo: i.drawingNo,
+              drawingRev: i.drawingRev,
+            };
+            for (const [name, value] of Object.entries(values)) {
+              setValue(name as FieldName, String(value ?? ''), { shouldDirty: true });
+            }
+          }}
+        />
         {sections.map((section) => (
           <fieldset key={section.title}>
             <legend className="mb-2 font-heading text-sm font-semibold text-primary">{section.title}</legend>

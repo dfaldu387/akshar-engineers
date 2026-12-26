@@ -15,6 +15,15 @@ export function requirePermission(...required: PermissionKey[]) {
   };
 }
 
+/** Requires at least ONE of the listed permissions. */
+export function requireAnyPermission(...accepted: PermissionKey[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.auth) throw errors.unauthenticated();
+    if (!accepted.some((p) => actorHas(req, p))) throw errors.forbidden(`Missing one of: ${accepted.join(', ')}`);
+    next();
+  };
+}
+
 /** Returns true when the current actor holds the permission (used for fine-grained checks in services). */
 export function actorHas(req: Request, permission: string): boolean {
   return Boolean(req.auth && (req.auth.isSuperAdmin || req.auth.permissions.has(permission)));

@@ -31,6 +31,8 @@ const ACTION_LABELS: Record<string, string> = {
   'work_order.stage_reopen': 'Reopened',
   'customer.created': 'Added customer',
   'customer.updated': 'Edited customer',
+  'item.created': 'Added part or material',
+  'item.updated': 'Edited part or material',
   'supplier.created': 'Added supplier',
   'supplier.updated': 'Edited supplier',
   'sales_order.created': 'Added sales order',

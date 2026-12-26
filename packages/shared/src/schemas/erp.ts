@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GST_STATES, MACHINE_PROCESSES, ORDER_MODE_KEYS, ORDER_STATUSES } from '../constants/erp.js';
+import { GST_STATES, ITEM_TYPES, MACHINE_PROCESSES, ORDER_MODE_KEYS, ORDER_STATUSES } from '../constants/erp.js';
 import { shiftMinutes } from '../lib/production.js';
 import { pageQuerySchema } from './admin.js';
 import {
@@ -233,6 +233,29 @@ export const machinePlanSchema = z.object({
   remarks: text(500),
 });
 export type MachinePlanInput = z.infer<typeof machinePlanSchema>;
+
+/* Parts and materials list */
+
+export const itemSchema = z.object({
+  type: z.enum(ITEM_TYPES),
+  code: text(60),
+  name: requiredText('Name', 200),
+  metal: requiredText('Metal', 40),
+  size: text(80),
+  rawWeight: optionalWeight,
+  finishWeight: optionalWeight,
+  drawingNo: text(80),
+  drawingRev: text(20),
+  note: text(500),
+  isActive: z.boolean().default(true),
+});
+export type ItemInput = z.infer<typeof itemSchema>;
+export const itemListQuerySchema = pageQuerySchema.extend({
+  search,
+  type: z.enum(ITEM_TYPES).optional(),
+  includeInactive: flag,
+});
+export type ItemListQuery = z.infer<typeof itemListQuerySchema>;
 
 /* Stock */
 

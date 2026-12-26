@@ -24,6 +24,7 @@
     "db:seed": "npm run db:seed -w @akshar/api",
     "db:seed-demo": "npm run db:seed-demo -w @akshar/api",
     "db:seed-demo-orders": "npm run db:seed-demo-orders -w @akshar/api",
+    "db:seed-items": "npm run db:seed-items -w @akshar/api",
     "admin:create-super": "npm run admin:create-super -w @akshar/api",
     "admin:create-master": "npm run admin:create-master -w @akshar/api --",
     "docker:db": "docker compose up -d postgres"

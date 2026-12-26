@@ -77,7 +77,9 @@ function show(ui: React.ReactNode, permissions: string[]) {
 
 function mockFetch(data: unknown) {
   const fetchMock = vi.fn(
-    async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ success: true, data }), { status: 200 }),
+    // The parts list, which the work order form offers to pick from, is empty here.
+    async (url: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ success: true, data: url.includes('/items/') ? [] : data }), { status: 200 }),
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -111,12 +113,13 @@ describe('planning board', () => {
 describe('raising a work order', () => {
   it('sends numbers, nulls for blanks, and the edited route', async () => {
     const fetchMock = mockFetch({ id: 'new', woNo: 'S-9' });
+    const posted = () => fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     const user = userEvent.setup();
     show(<WorkOrderFormDialog onClose={() => {}} />, ['planning.create']);
     await user.click(screen.getByRole('button', { name: 'Raise work order' }));
     expect(await screen.findByText('Work order number is required')).toBeInTheDocument();
     expect(screen.getByText('Order quantity is required')).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posted()).toBeUndefined();
 
     for (const [label, value] of [
       [/WO No/, 's-9'],
@@ -130,8 +133,8 @@ describe('raising a work order', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Milling-2' }));
     await user.click(screen.getByRole('button', { name: 'Outsource' }));
     await user.click(screen.getByRole('button', { name: 'Raise work order' }));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({
+    await vi.waitFor(() => expect(posted()).toBeDefined());
+    expect(JSON.parse(posted()![1]!.body as string)).toMatchObject({
       woNo: 'S-9',
       orderQty: 70,
       jobQty: 75,

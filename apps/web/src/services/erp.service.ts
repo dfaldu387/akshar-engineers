@@ -12,6 +12,8 @@ import type {
   MachineInput,
   MachinePlanInput,
   MachinePlanItem,
+  Item,
+  ItemInput,
   MaterialIssueDetail,
   MaterialIssueInput,
   MaterialIssueListItem,
@@ -53,6 +55,13 @@ export const partyService = {
   options: async (path: PartyPath) => (await api.get<Party[]>(`/${path}/options`)).data,
   save: (path: PartyPath, id: string | null, input: PartyInput) =>
     id ? api.put<Party>(`/${path}/${id}`, input) : api.post<Party>(`/${path}`, input),
+};
+
+export const itemService = {
+  list: (params: ListParams & { type?: string }) => api.get<Item[]>('/items', params) as Page<Item>,
+  options: async () => (await api.get<Item[]>('/items/options')).data,
+  save: (id: string | null, input: ItemInput) =>
+    id ? api.put<Item>(`/items/${id}`, input) : api.post<Item>('/items', input),
 };
 
 export type OrderPath = 'sales-orders' | 'purchase-orders';

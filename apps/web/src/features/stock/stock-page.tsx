@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PackageMinus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { openingStockSchema, type OpeningStockInput, type StockLot } from '@akshar/shared';
+import { ItemPicker } from '../../components/common/item-picker';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { PageHeader } from '../../components/common/page-header';
 import { Pagination } from '../../components/common/pagination';
@@ -193,31 +194,39 @@ function OpeningStockForm({ onClose }: { onClose: () => void }) {
       }}
     >
       {(form) => (
-        <FieldGrid
-          form={form}
-          fields={[
-            { name: 'description', label: 'Description', required: true, wide: true, placeholder: 'e.g. Round bar' },
-            { name: 'size', label: 'Size', placeholder: 'e.g. Ø36' },
-            { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316L' },
-            { name: 'batchNo', label: 'Batch No.' },
-            { name: 'heatNo', label: 'Heat No.' },
-            { name: 'itemCode', label: 'Item code' },
-            { name: 'receivedOn', label: 'In stock from', type: 'date', required: true },
-            { name: 'qtyKg', label: 'Weight (kg)', type: 'number', step: '0.001', hint: 'Blank if not weighed' },
-            { name: 'qtyNos', label: 'Pieces (nos)', type: 'number', hint: 'Blank for bar kept by weight' },
-            { name: 'rate', label: 'Rate (₹)', type: 'number', step: '0.01' },
-            {
-              name: 'rateBasis',
-              label: 'Rate per',
-              type: 'select',
-              options: [
-                { value: 'kg', label: 'Kg' },
-                { value: 'nos', label: 'Piece' },
-              ],
-            },
-            { name: 'note', label: 'Note', type: 'textarea' },
-          ]}
-        />
+        <div className="space-y-3">
+          <ItemPicker
+            onPick={(i) => {
+              const values = { itemCode: i.code ?? '', description: i.name, size: i.size ?? '', metal: i.metal };
+              for (const [name, value] of Object.entries(values)) form.setValue(name, value, { shouldDirty: true });
+            }}
+          />
+          <FieldGrid
+            form={form}
+            fields={[
+              { name: 'description', label: 'Description', required: true, wide: true, placeholder: 'e.g. Round bar' },
+              { name: 'size', label: 'Size', placeholder: 'e.g. Ø36' },
+              { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316L' },
+              { name: 'batchNo', label: 'Batch No.' },
+              { name: 'heatNo', label: 'Heat No.' },
+              { name: 'itemCode', label: 'Item code' },
+              { name: 'receivedOn', label: 'In stock from', type: 'date', required: true },
+              { name: 'qtyKg', label: 'Weight (kg)', type: 'number', step: '0.001', hint: 'Blank if not weighed' },
+              { name: 'qtyNos', label: 'Pieces (nos)', type: 'number', hint: 'Blank for bar kept by weight' },
+              { name: 'rate', label: 'Rate (₹)', type: 'number', step: '0.01' },
+              {
+                name: 'rateBasis',
+                label: 'Rate per',
+                type: 'select',
+                options: [
+                  { value: 'kg', label: 'Kg' },
+                  { value: 'nos', label: 'Piece' },
+                ],
+              },
+              { name: 'note', label: 'Note', type: 'textarea' },
+            ]}
+          />
+        </div>
       )}
     </RecordDialog>
   );

@@ -52,6 +52,15 @@ export type RateBasis = keyof typeof RATE_BASES;
 
 export const PART_CATEGORIES = ['ball', 'stem', 'other'] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
+/** What a saved item is: a part made here, or material bought for making parts. */
+export const ITEM_TYPES = [...PART_CATEGORIES, 'material'] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
+export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
+  ball: 'Ball',
+  stem: 'Stem',
+  other: 'Other part',
+  material: 'Bought material',
+};
 
 /** Columns of the Monthly Rejection Register (F/QC/07). */
 export const REJECTION_REASONS = ['sl', 'crack', 'turning', 'milling', 'other', 'material'] as const;

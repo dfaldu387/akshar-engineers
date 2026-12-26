@@ -170,7 +170,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     action: 'view',
     category: PERMISSION_CATEGORIES.stock,
     label: 'View',
-    description: 'View material stock and material issues',
+    description: 'View material stock, material issues, and the parts and materials list',
   },
   {
     key: 'stock.record',
@@ -186,7 +186,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     action: 'edit',
     category: PERMISSION_CATEGORIES.stock,
     label: 'Edit',
-    description: 'Enter opening stock and correct stock after a count',
+    description: 'Enter opening stock, correct stock after a count, and edit the parts and materials list',
   },
   {
     key: 'stock.delete',

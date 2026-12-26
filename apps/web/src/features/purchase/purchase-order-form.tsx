@@ -95,7 +95,13 @@ export function PurchaseOrderForm({ order, onClose }: { order?: PurchaseOrderDet
       {(form) => (
         <div className="space-y-4">
           <FieldGrid fields={fields} form={form} />
-          <LineItems form={form} columns={COLUMNS} blank={blankLine} amountOf={amountOf} />
+          <LineItems
+            form={form}
+            columns={COLUMNS}
+            blank={blankLine}
+            amountOf={amountOf}
+            fromItem={(i) => ({ itemCode: i.code ?? '', description: i.name, size: i.size ?? '', metal: i.metal })}
+          />
           <TotalsPreview
             amounts={(form.watch('lines') as Array<Record<string, unknown>>).map(amountOf)}
             gstRate={Number(form.watch('gstRate'))}

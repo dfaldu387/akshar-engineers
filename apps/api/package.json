@@ -17,6 +17,7 @@
     "db:seed": "tsx --env-file-if-exists=.env src/database/seed.ts",
     "db:seed-demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo-planning.ts",
     "db:seed-demo-orders": "tsx --env-file-if-exists=.env src/scripts/seed-demo-orders.ts",
+    "db:seed-items": "tsx --env-file-if-exists=.env src/scripts/seed-items.ts",
     "admin:create-super": "tsx --env-file-if-exists=.env src/scripts/create-super-admin.ts",
     "admin:create-master": "tsx --env-file-if-exists=.env src/scripts/create-master-admin.ts",
     "admin:create-demo": "tsx --env-file-if-exists=.env src/scripts/create-demo-users.ts"

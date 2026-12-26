@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   IssueJob,
+  Item,
   Party,
   ProductionOptions,
   RejectionRegisterRow,
@@ -93,6 +94,41 @@ describe('sales order form', () => {
       gstRate: 18,
       lines: [{ partName: '25 MM STEM', qty: 100, rate: 133, unitWeight: null }],
     });
+  });
+
+  it('fills an item from the parts list, using up the blank row first', async () => {
+    const gland: Item = {
+      id: 'g',
+      type: 'other',
+      code: null,
+      name: '32 FB/40 RP GLAND',
+      metal: 'SS410',
+      size: 'Ø25',
+      rawWeight: 0.042,
+      finishWeight: null,
+      drawingNo: null,
+      drawingRev: null,
+      note: null,
+      isActive: true,
+    };
+    const bar: Item = { ...gland, id: 'b', type: 'material', name: '20 MM BLACK' };
+    mockApi({ '/customers/options': [PNEUCON], '/items/options': [gland, bar] });
+    show(<SalesOrderForm onClose={vi.fn()} />);
+    const user = userEvent.setup();
+    const picker = await screen.findByRole('combobox', { name: 'Pick a saved part' });
+    await user.click(picker);
+    // Bought material is not sold.
+    expect(screen.getAllByRole('option', { name: /SS410/ })).toHaveLength(1);
+    await user.click(screen.getByRole('option', { name: /GLAND/ }));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Part name, item 1')).toHaveValue('32 FB/40 RP GLAND');
+    expect(screen.getByLabelText('Wt./pc (kg), item 1')).toHaveValue(0.042);
+    await user.type(picker, 'ball');
+    expect(screen.getByText(/No saved part matches/)).toBeInTheDocument();
+    await user.clear(picker);
+    await user.type(picker, 'ss410 gland{Enter}');
+    expect(picker).toHaveValue('');
+    expect(screen.getByLabelText('Metal, item 2')).toHaveValue('SS410');
   });
 
   it('points at the item that is incomplete and sends nothing', async () => {
@@ -276,7 +312,7 @@ it('puts the new pages in the menu and trail by permission', () => {
   ]);
   expect(menu('stock.view', 'invoices.view')).toEqual([
     ['sales', ['invoices']],
-    ['store', ['stock', 'material-issues']],
+    ['store', ['items', 'stock', 'material-issues']],
   ]);
   expect(buildCrumbs('/goods-receipts/abc').map((c) => c.label)).toEqual(['Purchase', 'Goods Receipts', 'Details']);
   expect(activitySummary('goods_receipt.created', { ref: 'GRN/26-27/470' })).toBe('Received goods · GRN/26-27/470');

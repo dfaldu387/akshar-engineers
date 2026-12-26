@@ -16,6 +16,7 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 - **Profile** – personal information, avatar upload (PNG/JPEG/WebP, magic-byte checked), password change (signs out other sessions), session list with revoke, account activity.
 - **Sales** – customers and sales orders (Order Acceptance, F/MKT/08) with GST, totals and printing. Goods are dispatched against each item, either directly or by raising a work order: completing its Dispatch stage records the dispatch on the order.
 - **Purchase** – suppliers, purchase orders (F/PUR/01) and goods receipts by batch and heat number. One receipt may cover several orders. Status and balances are always worked out from what was received.
+- **Parts & Materials** – each part or material is saved once (name, metal, size, code, weights, drawing) and picked on sales orders, purchase orders, work orders and opening stock. Orders keep their own copy, so editing the list never changes them.
 - **Material stock** – every batch and heat in the store with its balance in kg and nos. Goods receipts add to it; material already in the store is entered as opening stock; a physical count corrects it and records the difference. Balances are derived from the movements and can never go below zero.
 - **Material issue** – material issued to a work order, and surplus returned, on numbered slips. The "Issued Material Details" of the route card fill in from the slips. A goods receipt cannot be cancelled while its material is in use.
 - **Tax invoices** – raised from dispatches that have not been billed, one customer and GST rate per invoice, with HSN codes and three marked copies for printing. Numbers continue in the style of the last invoice of the financial year. An invoice cannot be edited, only cancelled, which frees its dispatches. E-invoice (IRN) and e-way bill portals are not connected; the e-way bill number is typed in.
@@ -69,6 +70,7 @@ Optional sample work orders (marked `DEMO-`, plus two transcribed from real rout
 
 ```bash
 npm run db:seed-demo
+npm run db:seed-items               # Parts & Materials list from the client's documents (real data, also for live)
 npm run db:seed-demo-orders          # sales, purchase, stock and production samples; run after db:seed-demo
 npm run db:seed-demo -- --remove     # removes the DEMO- work orders with their log, plan and stock
 ```
@@ -174,7 +176,7 @@ apps/api/src
   database/      Drizzle schema, migrations runner, idempotent bootstrap, seed
   middleware/    authenticate, authorize, CSRF, validation, rate limits, errors
   modules/       auth, profile, users, roles, permissions, dashboard, notifications, settings, rbac,
-                 planning, parties, sales, invoices, purchase, stock, production, reports,
+                 planning, parties, sales, invoices, purchase, items, stock, production, reports,
                  master (companies, plans, subscriptions)
   docs/          OpenAPI definition
   scripts/       create-super-admin, create-master-admin

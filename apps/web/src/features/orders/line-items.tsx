@@ -1,7 +1,8 @@
 import { useFieldArray, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
-import { orderTotals } from '@akshar/shared';
+import { orderTotals, type Item } from '@akshar/shared';
 import { FieldInput, errorAt, type FieldDef } from '../../components/common/record-dialog';
+import { ItemPicker } from '../../components/common/item-picker';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/use-auth';
 import { formatMoney } from '../../lib/format';
@@ -19,6 +20,8 @@ export function LineItems({
   blank,
   amountOf,
   title = 'Items',
+  fromItem,
+  madeHereOnly,
 }: {
   form: UseFormReturn<FieldValues>;
   columns: LineColumn[];
@@ -26,11 +29,21 @@ export function LineItems({
   /** Adds an Amount column when given. */
   amountOf?: (line: FieldValues) => number;
   title?: string;
+  /** Offers the saved parts and materials; the values fill a new row. */
+  fromItem?: (item: Item) => FieldValues;
+  madeHereOnly?: boolean;
 }) {
   // `id` is the saved line's own id, so the array's React key goes under another name.
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines', keyName: 'key' });
+  const { fields, append, remove, update } = useFieldArray({ control: form.control, name: 'lines', keyName: 'key' });
   const lines = (form.watch('lines') ?? []) as FieldValues[];
   const errors = form.formState.errors;
+  const addSaved = (item: Item) => {
+    const row = { ...blank(), ...fromItem?.(item) };
+    // An untouched last row is used up first, rather than left behind empty.
+    const last = lines.length - 1;
+    if (last >= 0 && JSON.stringify(lines[last]) === JSON.stringify(blank())) update(last, row);
+    else append(row, { shouldFocus: false });
+  };
   const listError = errorAt(errors, 'lines') ?? errorAt(errors, 'lines.root');
   return (
     <fieldset className="min-w-0">
@@ -99,10 +112,11 @@ export function LineItems({
           </tbody>
         </table>
       </div>
-      <div className="mt-2 flex items-start gap-3">
+      <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="sm" onClick={() => append(blank(), { shouldFocus: false })}>
           <Plus aria-hidden="true" /> Add item
         </Button>
+        {fromItem ? <ItemPicker onPick={addSaved} madeHereOnly={madeHereOnly} /> : null}
         {listError ? (
           <p role="alert" className="text-xs font-medium text-destructive">
             {listError}

@@ -81,6 +81,14 @@ export function SalesOrderForm({ order, onClose }: { order?: SalesOrderDetail; o
               form={form}
               columns={COLUMNS}
               blank={blankLine}
+              madeHereOnly
+              fromItem={(i) => ({
+                partCode: i.code ?? '',
+                partName: i.name,
+                size: i.size ?? '',
+                metal: i.metal,
+                unitWeight: String(i.rawWeight ?? ''),
+              })}
               amountOf={(l) => Number(l.qty) * Number(l.rate)}
             />
             <TotalsPreview

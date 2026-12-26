@@ -1,4 +1,5 @@
 import type {
+  ItemType,
   MachineProcess,
   OrderMode,
   OrderStatus,
@@ -22,6 +23,22 @@ export interface Party {
   gstin: string | null;
   stateCode: string;
   address: string | null;
+  isActive: boolean;
+}
+
+/** A part or material saved once and picked on orders, work orders and stock entries. */
+export interface Item {
+  id: string;
+  type: ItemType;
+  code: string | null;
+  name: string;
+  metal: string;
+  size: string | null;
+  rawWeight: number | null;
+  finishWeight: number | null;
+  drawingNo: string | null;
+  drawingRev: string | null;
+  note: string | null;
   isActive: boolean;
 }
 

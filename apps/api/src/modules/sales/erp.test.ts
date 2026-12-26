@@ -536,6 +536,29 @@ describe('sales, purchase, production and reports', () => {
     });
   });
 
+  describe('parts and materials list', () => {
+    const GLAND = { type: 'other', name: '32 FB/40 RP GLAND', metal: 'SS410', size: 'Ø25XØ18.50X7', rawWeight: 0.042 };
+
+    it('saves an item once, finds it, and offers only active ones', async () => {
+      const item = await ok(sa.post('/api/v1/items', GLAND), 201);
+      expect(item).toMatchObject({ ...GLAND, code: null, isActive: true });
+      const again = { ...GLAND, name: '32 fb/40 rp gland', metal: 'ss410' };
+      expect((await sa.post('/api/v1/items', again)).status).toBe(409);
+      await ok(sa.post('/api/v1/items', { ...GLAND, metal: 'SS316' }), 201);
+      expect((await sa.post('/api/v1/items', { ...GLAND, name: '', type: 'x' })).status).toBe(400);
+
+      expect(await ok(sa.get('/api/v1/items?search=ss410&type=other'), 200)).toHaveLength(1);
+      expect(await ok(sa.get('/api/v1/items?type=ball'), 200)).toHaveLength(0);
+      await ok(sa.put(`/api/v1/items/${item.id}`, { ...GLAND, isActive: false }), 200);
+      const names = (await ok(sa.get('/api/v1/items/options'), 200)).map((i: { metal: string }) => i.metal);
+      expect(names).toEqual(['SS316']);
+    });
+
+    it('needs a sign-in', async () => {
+      expect((await new TestClient().get('/api/v1/items/options')).status).toBe(401);
+    });
+  });
+
   describe('stock and material issue', () => {
     const lots = async (query = ''): Promise<StockList> => ok(sa.get(`/api/v1/stock?${query}`), 200);
     /** 100 balls, 224 kg, in one lot. */

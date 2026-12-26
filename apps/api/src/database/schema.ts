@@ -1,4 +1,4 @@
-import type { MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
+import type { ItemType, MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -374,6 +374,35 @@ export const parties = pgTable(
     uniqueIndex('parties_code_uidx').on(t.kind, sql`lower(${t.code})`),
     uniqueIndex('parties_name_uidx').on(t.kind, sql`lower(${t.name})`),
     check('parties_kind_chk', sql`${t.kind} in ('customer', 'supplier')`),
+  ],
+);
+
+/** Parts and materials saved once and picked on orders. Orders keep their own copy of the details. */
+export const items = pgTable(
+  'items',
+  {
+    id: id(),
+    type: varchar('type', { length: 10 }).$type<ItemType>().notNull(),
+    code: varchar('code', { length: 60 }),
+    name: varchar('name', { length: 200 }).notNull(),
+    metal: varchar('metal', { length: 40 }).notNull(),
+    size: varchar('size', { length: 80 }),
+    rawWeight: weight('raw_weight'),
+    finishWeight: weight('finish_weight'),
+    drawingNo: varchar('drawing_no', { length: 80 }),
+    drawingRev: varchar('drawing_rev', { length: 20 }),
+    note: text('note'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('items_name_metal_size_uidx').on(
+      sql`lower(${t.name})`,
+      sql`lower(${t.metal})`,
+      sql`lower(coalesce(${t.size}, ''))`,
+    ),
+    check('items_type_chk', sql`${t.type} in ('ball', 'stem', 'other', 'material')`),
   ],
 );
 

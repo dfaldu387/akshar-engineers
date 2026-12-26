@@ -20,6 +20,7 @@ import { permissionsRouter } from './modules/permissions/permissions.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { planningRouter, workOrdersRouter } from './modules/planning/planning.routes.js';
+import { itemsRouter } from './modules/items/items.routes.js';
 import { customersRouter, suppliersRouter } from './modules/parties/parties.routes.js';
 import { salesOrdersRouter } from './modules/sales/sales.routes.js';
 import { goodsReceiptsRouter, purchaseOrdersRouter } from './modules/purchase/purchase.routes.js';
@@ -113,6 +114,7 @@ export function createApp(): Express {
   app.use(apiRoute('/purchase-orders'), purchaseOrdersRouter);
   app.use(apiRoute('/goods-receipts'), goodsReceiptsRouter);
   app.use(apiRoute('/production'), productionRouter);
+  app.use(apiRoute('/items'), itemsRouter);
   app.use(apiRoute('/stock'), stockRouter);
   app.use(apiRoute('/material-issues'), materialIssuesRouter);
   app.use(apiRoute('/invoices'), invoicesRouter);
