@@ -10,7 +10,7 @@ import {
   type SalesOrderInput,
   type SalesOrderLine,
 } from '@akshar/shared';
-import { withTransaction, type Tx } from '../../database/db.js';
+import { currentCompany, withTransaction, type Tx } from '../../database/db.js';
 import { dispatches, salesOrderLines, salesOrders } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
@@ -156,6 +156,7 @@ export const salesService = {
         lines.map((l) => l.qty * l.rate),
         head.gstRate,
         head.stateCode,
+        currentCompany().stateCode,
       ),
     };
   },

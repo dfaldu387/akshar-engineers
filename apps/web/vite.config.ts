@@ -11,7 +11,8 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    port: 5173,
+    // `npm run dev` picks a free port and passes it on; see scripts/dev.mjs.
+    port: Number(process.env.WEB_PORT) || 5173,
     strictPort: true,
     // Same-origin in development: cookies (SameSite=Strict) work without CORS.
     proxy: {

@@ -3,10 +3,11 @@ import { PageHeader } from '../../components/common/page-header';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { settingsService } from '../../services/settings.service';
+import { CompanyCard } from './company-card';
 
 /**
- * Read-only system information. Values come from the running API configuration,
- * so this page never shows stale or invented numbers. No editable settings exist yet.
+ * The company's own details, then read-only system information. Those values come from the running API
+ * configuration, so this page never shows stale or invented numbers.
  */
 export function SettingsPage() {
   const info = useQuery({
@@ -15,13 +16,14 @@ export function SettingsPage() {
   });
   return (
     <div className="space-y-4">
-      <PageHeader title="Settings" description="System information and the security policy enforced by the API." />
+      <PageHeader title="Settings" description="Company details, system information and the security policy." />
+      <CompanyCard />
       {info.isPending ? (
         <LoadingSkeleton rows={4} />
       ) : info.isError ? (
         <ErrorState message={info.error.message} onRetry={() => info.refetch()} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Application</CardTitle>
@@ -29,8 +31,6 @@ export function SettingsPage() {
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <dt className="text-muted-foreground">Name</dt>
-                <dd className="font-medium text-foreground">{info.data?.appName}</dd>
                 <dt className="text-muted-foreground">Environment</dt>
                 <dd className="font-medium text-foreground capitalize">{info.data?.environment}</dd>
                 <dt className="text-muted-foreground">API version</dt>

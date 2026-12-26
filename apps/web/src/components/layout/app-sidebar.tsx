@@ -4,11 +4,26 @@ import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, X } from 'lucid
 import { useAuth } from '../../hooks/use-auth';
 import { useSidebar } from '../../contexts/sidebar-context';
 import { NAV_ITEMS, visibleNav, type NavItem } from '../../layouts/nav-config';
+import { initials } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { Tooltip } from '../ui/tooltip';
 import { Button } from '../ui/button';
 import { UserAvatar } from '../common/user-avatar';
 import { AksharLogo } from './auth-layout';
+
+/** The logo of the user's company, or its name while it has none. A folded menu shows Akshar's mark or the initials. */
+function CompanyLogo({ compact = false }: { compact?: boolean }) {
+  const company = useAuth().admin?.company;
+  if (!company || company.logoUrl === '/akshar-logo.png') return <AksharLogo compact={compact} />;
+  if (company.logoUrl && !compact) {
+    return <img src={company.logoUrl} alt={company.name} className="max-h-9 max-w-full object-contain" />;
+  }
+  return (
+    <span title={company.name} className="truncate text-base font-bold text-[#0058A0]">
+      {compact ? initials(company.name) : company.name}
+    </span>
+  );
+}
 
 const ROW =
   'group flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -174,7 +189,7 @@ export function AppSidebar() {
           collapsed && 'justify-center px-2',
         )}
       >
-        <AksharLogo compact={collapsed} />
+        <CompanyLogo compact={collapsed} />
       </div>
       <SidebarBody collapsed={collapsed} />
       {collapsed ? null : (
@@ -223,7 +238,7 @@ export function MobileSidebar() {
         onKeyDown={(e) => e.key === 'Escape' && setMobileOpen(false)}
       >
         <div className="flex h-14 items-center justify-between border-b border-border bg-white px-4">
-          <AksharLogo />
+          <CompanyLogo />
           <Button
             variant="ghost"
             size="icon"

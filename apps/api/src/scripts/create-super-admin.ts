@@ -1,5 +1,6 @@
 /**
- * One-time bootstrap for the first Super Admin.
+ * One-time bootstrap for the first Super Admin of the first company. Owners of other companies are
+ * added in the master admin panel.
  *
  *   npm run admin:create-super -- --email ops@example.com --name "Ops Lead"
  *
@@ -11,55 +12,13 @@
  * Refuses to run when an active Super Admin already exists. Nothing secret is
  * committed to source control.
  */
-import readline from 'node:readline';
 import { and, eq, isNull } from 'drizzle-orm';
 import { SUPER_ADMIN_ROLE_SLUG, emailSchema, passwordSchema } from '@akshar/shared';
 import { db, pool } from '../database/db.js';
 import { ensureCatalogAndDefaultRoles, findSuperAdminRoleId } from '../database/bootstrap.js';
 import { adminRoles, admins, roles, activityLogs } from '../database/schema.js';
 import { hashPassword } from '../utils/crypto.js';
-
-function arg(name: string): string | undefined {
-  const idx = process.argv.indexOf(`--${name}`);
-  return idx >= 0 ? process.argv[idx + 1] : undefined;
-}
-
-function promptHidden(question: string): Promise<string> {
-  return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    const rlAny = rl as unknown as { _writeToOutput: (s: string) => void };
-    const original = rlAny._writeToOutput.bind(rl);
-    let muted = false;
-    rlAny._writeToOutput = (s: string) => {
-      if (!muted) original(s);
-    };
-    process.stdout.write(question);
-    muted = true;
-    rl.question('', (answer) => {
-      muted = false;
-      process.stdout.write('\n');
-      rl.close();
-      resolve(answer);
-    });
-  });
-}
-
-async function readPassword(): Promise<string> {
-  const fromEnv = process.env.SUPER_ADMIN_PASSWORD;
-  if (fromEnv) {
-    delete process.env.SUPER_ADMIN_PASSWORD;
-    return fromEnv;
-  }
-  if (!process.stdin.isTTY) {
-    const chunks: Buffer[] = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    return Buffer.concat(chunks).toString('utf8').split(/\r?\n/)[0] ?? '';
-  }
-  const first = await promptHidden('Password: ');
-  const second = await promptHidden('Confirm password: ');
-  if (first !== second) throw new Error('Passwords do not match');
-  return first;
-}
+import { arg, readPassword } from './read-password.js';
 
 async function main(): Promise<void> {
   const emailResult = emailSchema.safeParse(arg('email') ?? process.env.SUPER_ADMIN_EMAIL ?? '');
@@ -68,7 +27,7 @@ async function main(): Promise<void> {
   const fullName = (arg('name') ?? 'Super Administrator').trim();
   if (fullName.length < 2) throw new Error('--name must be at least 2 characters');
 
-  const password = await readPassword();
+  const password = await readPassword('SUPER_ADMIN_PASSWORD');
   const pwResult = passwordSchema.safeParse(password);
   if (!pwResult.success) {
     throw new Error(`Password rejected: ${pwResult.error.issues.map((i) => i.message).join('; ')}`);

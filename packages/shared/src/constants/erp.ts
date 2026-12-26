@@ -1,19 +1,3 @@
-/** Printed on every document, copied from the company's own purchase order and order acceptance. */
-export const COMPANY = {
-  name: 'AKSHAR ENGINEERS',
-  address: [
-    'Plot No.2 & 3, Survey No. : 374 P/2, Shreenathji Ind. Zone,',
-    'Rajkot-Gondal Highway, Ribda - 360311, Rajkot, Gujarat, India',
-  ],
-  phone: '+91 8488098198',
-  email: 'info@aksharengineers.co.in',
-  purchaseEmail: 'ppc@aksharengineers.co.in',
-  website: 'www.aksharengineers.co.in',
-  gstin: '24ABIFA8867G1Z5',
-  /** GST state code. Orders within this state carry CGST + SGST, all others IGST. */
-  stateCode: '24',
-} as const;
-
 export const GST_STATES: Record<string, string> = {
   '01': 'Jammu & Kashmir',
   '02': 'Himachal Pradesh',

@@ -7,6 +7,7 @@ const AUDIENCE = 'akshar-admin-web';
 
 export interface AccessTokenClaims {
   sub: string; // admin id
+  cid: string; // company id
   sid: string; // session id – lets us revoke a single session immediately
 }
 
@@ -27,10 +28,10 @@ export function verifyAccessToken(token: string): AccessTokenClaims | null {
       issuer: ISSUER,
       audience: AUDIENCE,
     });
-    if (typeof payload !== 'object' || typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
-      return null;
-    }
-    return { sub: payload.sub, sid: payload.sid };
+    if (typeof payload !== 'object') return null;
+    const { sub, sid, cid } = payload as Record<string, unknown>;
+    if (typeof sub !== 'string' || typeof sid !== 'string' || typeof cid !== 'string') return null;
+    return { sub, sid, cid };
   } catch {
     return null;
   }

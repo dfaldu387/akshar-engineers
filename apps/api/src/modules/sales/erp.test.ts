@@ -144,7 +144,7 @@ describe('sales, purchase, production and reports', () => {
   describe('calculations', () => {
     it("reproduce the totals on the company's own documents", () => {
       // Purchase order PO/26-27/268, within Gujarat
-      expect(orderTotals([224 * 405], 18, '24')).toEqual({
+      expect(orderTotals([224 * 405], 18, '24', '24')).toEqual({
         subTotal: 90720,
         cgst: 8164.8,
         sgst: 8164.8,
@@ -154,7 +154,7 @@ describe('sales, purchase, production and reports', () => {
       });
       expect(rupeesInWords(107050)).toBe('One Lakh Seven Thousand Fifty Only');
       // Order acceptance 1498, to Maharashtra
-      expect(orderTotals([5600, 7700], 18, '27')).toMatchObject({
+      expect(orderTotals([5600, 7700], 18, '27', '24')).toMatchObject({
         igst: 2394,
         cgst: 0,
         roundOff: 0,

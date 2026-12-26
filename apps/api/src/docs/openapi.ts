@@ -48,6 +48,7 @@ export const openApiSpec = swaggerJsdoc({
       { name: 'Permissions' },
       { name: 'Notifications' },
       { name: 'Settings' },
+      { name: 'Master admin', description: 'Uses its own `master_session` cookie, not the ERP sign-in.' },
     ],
     components: {
       securitySchemes: {

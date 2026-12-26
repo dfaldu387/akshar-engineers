@@ -17,6 +17,7 @@ export const PERMISSION_MODULES = [
   'permissions',
   'profile',
   'settings',
+  'subscription',
 ] as const;
 
 export type PermissionModule = (typeof PERMISSION_MODULES)[number];
@@ -47,6 +48,7 @@ export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
   permissions: 'Permission Management',
   profile: 'Profile',
   settings: 'Settings',
+  subscription: 'Subscription & Billing',
 };
 
 export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
@@ -377,6 +379,14 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     category: PERMISSION_CATEGORIES.settings,
     label: 'Edit',
     description: 'Edit system settings',
+  },
+  {
+    key: 'subscription.view',
+    module: 'subscription',
+    action: 'view',
+    category: PERMISSION_CATEGORIES.subscription,
+    label: 'View',
+    description: 'View the plan, renewal date and payments of this ERP',
   },
 ];
 

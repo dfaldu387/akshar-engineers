@@ -67,6 +67,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
       'permissions.assign',
       'settings.view',
       'settings.edit',
+      'subscription.view',
       ...PROFILE_SELF_SERVICE,
     ],
   },

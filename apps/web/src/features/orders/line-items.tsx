@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { orderTotals } from '@akshar/shared';
 import { FieldInput, errorAt, type FieldDef } from '../../components/common/record-dialog';
 import { Button } from '../../components/ui/button';
+import { useAuth } from '../../hooks/use-auth';
 import { formatMoney } from '../../lib/format';
 import { cn } from '../../lib/utils';
 
@@ -122,11 +123,13 @@ export function TotalsPreview({
   gstRate: number;
   stateCode?: string;
 }) {
-  if (!stateCode) return null;
+  const homeState = useAuth().admin?.company.stateCode;
+  if (!stateCode || !homeState) return null;
   const t = orderTotals(
     amounts.map((a) => a || 0),
     gstRate || 0,
     stateCode,
+    homeState,
   );
   return <TotalsList totals={t} gstRate={gstRate || 0} className="ml-auto w-64" />;
 }

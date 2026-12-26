@@ -15,8 +15,28 @@ export const STRONG_PW = 'Str0ng-Test-Passw0rd!';
 /** Drops all data, re-applies migrations, seeds the catalogue and creates one Super Admin. */
 export async function resetDatabase(): Promise<{ superAdminId: string }> {
   await runMigrations();
+  // Back to the first company alone, without a plan. The name pattern leaves `public` and `platform` be.
+  const extra = await db.execute<{ name: string }>(
+    sql`select nspname as name from pg_namespace where nspname ~ '^company_'`,
+  );
+  for (const { name } of extra.rows) await db.execute(sql`drop schema ${sql.identifier(name)} cascade`);
   await db.execute(
-    sql`TRUNCATE activity_logs, notifications, password_reset_tokens, login_attempts, sessions, admin_roles, role_permissions, roles, permissions, admins RESTART IDENTITY CASCADE`,
+    sql`truncate platform.subscription_invoices, platform.subscription_records, platform.activity, platform.billing_contact, platform.sessions, platform.login_attempts, platform.admins, platform.logins cascade`,
+  );
+  await db.execute(sql`delete from platform.companies where schema_name <> 'public'`);
+  await db.execute(
+    sql`update platform.companies set plan_id = null, ends_on = null, status = 'active', grace_days = 7, logo_url = '/akshar-logo.png'`,
+  );
+  await db.execute(sql`delete from platform.plans`);
+  // Every ERP table, so nothing a previous suite left can show up in the next one.
+  const tables = await db.execute<{ name: string }>(
+    sql`select tablename as name from pg_tables where schemaname = 'public'`,
+  );
+  await db.execute(
+    sql`truncate ${sql.join(
+      tables.rows.map((t) => sql.identifier(t.name)),
+      sql`, `,
+    )} restart identity cascade`,
   );
   await db.transaction((tx) => ensureCatalogAndDefaultRoles(tx));
   const [sa] = await db
@@ -81,6 +101,10 @@ export class TestClient {
     return this.cookies.get('csrf_token');
   }
 
+  private csrfFor(path: string): string | undefined {
+    return path.startsWith('/api/v1/master') ? this.cookies.get('master_csrf_token') : this.csrf;
+  }
+
   hasCookie(name: string): boolean {
     return this.cookies.has(name);
   }
@@ -93,7 +117,8 @@ export class TestClient {
   ) {
     let req = request(app)[method](path);
     if (this.cookies.size) req = req.set('Cookie', this.cookieHeader);
-    if (opts.csrf !== false && method !== 'get' && this.csrf) req = req.set('X-CSRF-Token', this.csrf);
+    const csrf = this.csrfFor(path);
+    if (opts.csrf !== false && method !== 'get' && csrf) req = req.set('X-CSRF-Token', csrf);
     if (body !== undefined) req = req.send(body as object);
     const res = await req;
     this.absorb(res);

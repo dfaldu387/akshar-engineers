@@ -5,7 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
-import { db } from './database/db.js';
+import { platformDb, withEmptyScope } from './database/db.js';
 import { sql } from 'drizzle-orm';
 import { openApiSpec } from './docs/openapi.js';
 import { csrfProtection } from './middleware/csrf.js';
@@ -26,6 +26,7 @@ import { goodsReceiptsRouter, purchaseOrdersRouter } from './modules/purchase/pu
 import { productionRouter } from './modules/production/production.routes.js';
 import { stockRouter, materialIssuesRouter } from './modules/stock/stock.routes.js';
 import { invoicesRouter } from './modules/invoices/invoices.routes.js';
+import { masterRouter } from './modules/master/master.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { apiRoute } from './utils/route-prefix.js';
 
@@ -92,7 +93,7 @@ export function createApp(): Express {
 
   app.get(apiRoute('/health'), async (_req, res, next) => {
     try {
-      await db.execute(sql`select 1`);
+      await platformDb.execute(sql`select 1`);
       res.json({ success: true, data: { status: 'ok', database: 'up' } });
     } catch (err) {
       next(err);
@@ -100,6 +101,9 @@ export function createApp(): Express {
   });
 
   app.use('/api/v1', csrfProtection);
+  // Placed after body parsing, so that everything below runs inside the scope of its own request.
+  app.use('/api/v1', (_req, _res, next) => withEmptyScope(next));
+  app.use(apiRoute('/master'), masterRouter);
   app.use(apiRoute('/auth'), authRouter);
   app.use(apiRoute('/profile'), profileRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CurrentAdmin, LoginInput } from '@akshar/shared';
-import { ApiError, SESSION_EXPIRED_EVENT } from '../lib/api';
+import { ApiError, SESSION_EXPIRED_EVENT, SUBSCRIPTION_ENDED_EVENT } from '../lib/api';
 import { authService } from '../services/auth.service';
 
 export const ME_QUERY_KEY = ['auth', 'me'] as const;
@@ -43,10 +43,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onExpired = () => {
       queryClient.setQueryData(ME_QUERY_KEY, null);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' && q.queryKey[0] !== 'master' });
     };
+    // The company's status comes with the signed-in user, so reload that; the layout then explains.
+    const onSubscriptionEnded = () => void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener(SUBSCRIPTION_ENDED_EVENT, onSubscriptionEnded);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      window.removeEventListener(SUBSCRIPTION_ENDED_EVENT, onSubscriptionEnded);
+    };
   }, [queryClient]);
 
   const setAdmin = useCallback(

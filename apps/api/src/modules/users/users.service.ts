@@ -8,7 +8,8 @@ import {
   type UserCreateInput,
   type UserUpdateInput,
 } from '@akshar/shared';
-import { db, withTransaction, type Tx } from '../../database/db.js';
+import { activeUserCount } from '../../database/companies.js';
+import { currentCompany, db, withTransaction, type Tx } from '../../database/db.js';
 import { adminRoles, admins, roles, sessions } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
@@ -94,6 +95,18 @@ async function superRoleIdsIn(roleIds: string[], tx: Tx | typeof db = db): Promi
   return rows.length > 0;
 }
 
+/** The plan of the company may limit how many people can sign in. Inactive users do not count. */
+async function assertUserAllowed(): Promise<void> {
+  const { maxUsers, schemaName } = currentCompany();
+  if (maxUsers !== null && (await activeUserCount(schemaName)) >= maxUsers) {
+    throw errors.conflict(
+      `Your plan allows ${maxUsers} active user(s). Deactivate someone or upgrade the plan to add more.`,
+    );
+  }
+}
+
+const EMAIL_TAKEN = 'This email is already in use';
+
 export const usersService = {
   async list(params: {
     page: number;
@@ -145,6 +158,8 @@ export const usersService = {
     const grantedKeys = await permissionKeysForRoles(input.roleIds);
     assertCanGrant(req, grantedKeys);
 
+    if (input.status === 'active') await assertUserAllowed();
+
     const passwordHash = await hashPassword(input.password);
     try {
       return await withTransaction(async (tx) => {
@@ -180,7 +195,7 @@ export const usersService = {
         return toListItem(row!);
       });
     } catch (err) {
-      if (isUniqueViolation(err)) throw errors.conflict('An admin with this email already exists');
+      if (isUniqueViolation(err)) throw errors.conflict(EMAIL_TAKEN);
       throw err;
     }
   },
@@ -203,8 +218,9 @@ export const usersService = {
         .from(admins)
         .where(and(eq(admins.email, input.email), isNull(admins.deletedAt), sql`${admins.id} <> ${id}`))
         .limit(1);
-      if (taken) throw errors.conflict('An admin with this email already exists');
+      if (taken) throw errors.conflict(EMAIL_TAKEN);
     }
+    if (input.status === 'active' && target.status !== 'active') await assertUserAllowed();
 
     let newRoleIds: string[] | undefined;
     let addedRoleIds: string[] = [];
@@ -278,6 +294,9 @@ export const usersService = {
         );
       }
       return row!;
+    }).catch((err: unknown) => {
+      // Another company may be using the email, which only the shared sign-in directory knows.
+      throw isUniqueViolation(err) ? errors.conflict(EMAIL_TAKEN) : err;
     });
 
     return toListItem(updated);

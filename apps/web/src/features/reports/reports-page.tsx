@@ -263,6 +263,7 @@ export function ReportsPage() {
         />
         <Input
           type="date"
+          required
           className="w-36"
           aria-label={`From ${meta.dated}`}
           value={range.from}
@@ -271,6 +272,7 @@ export function ReportsPage() {
         <span className="text-sm text-muted-foreground">to</span>
         <Input
           type="date"
+          required
           className="w-36"
           aria-label={`To ${meta.dated}`}
           value={range.to}

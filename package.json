@@ -11,7 +11,7 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev:api\" \"npm run dev:web\"",
+    "dev": "node scripts/dev.mjs",
     "dev:api": "npm run dev -w @akshar/api",
     "dev:web": "npm run dev -w @akshar/web",
     "build": "npm run build -w @akshar/shared && npm run build -w @akshar/api && npm run build -w @akshar/web",
@@ -25,6 +25,7 @@
     "db:seed-demo": "npm run db:seed-demo -w @akshar/api",
     "db:seed-demo-orders": "npm run db:seed-demo-orders -w @akshar/api",
     "admin:create-super": "npm run admin:create-super -w @akshar/api",
+    "admin:create-master": "npm run admin:create-master -w @akshar/api --",
     "docker:db": "docker compose up -d postgres"
   },
   "devDependencies": {

@@ -20,6 +20,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { partyService, type PartyPath } from '../../services/erp.service';
 
@@ -41,6 +42,7 @@ const STATES = Object.entries(GST_STATES).map(([value, label]) => ({ value, labe
 
 function PartyForm({ path, party, onClose }: { path: PartyPath; party: Party | null; onClose: () => void }) {
   const { one } = TEXT[path];
+  const homeState = useAuth().admin?.company.stateCode;
   const fields: FieldDef[] = [
     { name: 'name', label: 'Name', required: true, wide: true },
     { name: 'code', label: `${path === 'customers' ? 'Customer' : 'Supplier'} code`, required: path === 'customers' },
@@ -62,7 +64,11 @@ function PartyForm({ path, party, onClose }: { path: PartyPath; party: Party | n
     <RecordDialog<PartyInput>
       schema={path === 'customers' ? customerSchema : supplierSchema}
       defaults={
-        party ?? Object.assign(Object.fromEntries(fields.map((f) => [f.name, ''])), { stateCode: '24', isActive: true })
+        party ??
+        Object.assign(Object.fromEntries(fields.map((f) => [f.name, ''])), {
+          stateCode: homeState ?? '24',
+          isActive: true,
+        })
       }
       title={party ? `Edit ${party.name}` : `New ${one}`}
       submitLabel={party ? 'Save changes' : `Add ${one}`}

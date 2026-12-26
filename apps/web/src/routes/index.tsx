@@ -37,6 +37,8 @@ const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
 
+const MasterRoutes = lazy(() => import('../features/master/master-routes').then((m) => ({ default: m.MasterRoutes })));
+
 /** Pages of the sales, purchase, production and reporting modules: path, permission, component. */
 const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType]> = [
   [
@@ -154,6 +156,15 @@ export function AppRoutes() {
         element={
           <Lazy>
             <ResetPasswordPage />
+          </Lazy>
+        }
+      />
+
+      <Route
+        path="/master/*"
+        element={
+          <Lazy>
+            <MasterRoutes />
           </Lazy>
         }
       />

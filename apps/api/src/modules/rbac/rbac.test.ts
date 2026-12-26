@@ -25,6 +25,7 @@ const MODULE_ENDPOINTS = [
   '/api/v1/roles',
   '/api/v1/permissions/grouped',
   '/api/v1/settings/system',
+  '/api/v1/settings/subscription',
 ];
 
 describe('RBAC: authorization, escalation prevention and Super Admin invariants', () => {
@@ -354,6 +355,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
         'permissions',
         'profile',
         'settings',
+        'subscription',
       ]);
     });
   });
@@ -437,7 +439,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       expect(summary.body.data.totals.activeUsers + summary.body.data.totals.inactiveUsers).toBe(
         summary.body.data.totals.adminUsers,
       );
-      expect(summary.body.data.totals.permissions).toBe(41);
+      expect(summary.body.data.totals.permissions).toBe(42);
       expect(summary.body.data.roleDistribution.find((r: { name: string }) => r.name === 'Super Admin')).toBeTruthy();
     });
 

@@ -25,6 +25,14 @@ export const errors = {
   locked: (minutes: number) =>
     new AppError(423, 'ACCOUNT_LOCKED', `Account temporarily locked. Try again in ${minutes} minute(s).`),
   inactive: () => new AppError(403, 'ACCOUNT_INACTIVE', 'This account is inactive. Contact a Super Admin.'),
+  companySuspended: () =>
+    new AppError(403, 'COMPANY_SUSPENDED', 'Access for your company is stopped. Contact your ERP provider.'),
+  subscriptionEnded: () =>
+    new AppError(
+      402,
+      'SUBSCRIPTION_ENDED',
+      'The subscription of this ERP has ended. Your data is safe; renew to continue.',
+    ),
   forbidden: (message = 'You do not have permission to perform this action') => new AppError(403, 'FORBIDDEN', message),
   notFound: (what = 'Resource') => new AppError(404, 'NOT_FOUND', `${what} not found`),
   conflict: (message: string) => new AppError(409, 'CONFLICT', message),

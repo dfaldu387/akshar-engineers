@@ -14,6 +14,7 @@ import {
   type ReportQuery,
   type SalesRegisterRow,
 } from '@akshar/shared';
+import { currentCompany } from '../../database/db.js';
 import { rowsOf } from '../../utils/query.js';
 import { findLogs } from '../production/production.service.js';
 import { SALES_LINES, SALES_ORDERS } from '../sales/sales.service.js';
@@ -131,7 +132,12 @@ export const reportsService = {
       from tax_invoices i where i.invoice_date between ${q.from} and ${q.to}
       order by i.invoice_date, i.created_at`);
     return rows.map(({ amount, ...r }) => {
-      const { subTotal, grandTotal, ...tax } = orderTotals([amount], r.gstRate, r.stateCode);
+      const { subTotal, grandTotal, ...tax } = orderTotals(
+        [amount],
+        r.gstRate,
+        r.stateCode,
+        currentCompany().stateCode,
+      );
       return { ...r, ...tax, taxable: subTotal, total: grandTotal };
     });
   },

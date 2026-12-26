@@ -194,6 +194,7 @@ export function ProductionLogPage() {
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
           <Input
             type="date"
+            required
             aria-label="Date"
             className="w-40"
             value={date}

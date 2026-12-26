@@ -1,5 +1,3 @@
-import { COMPANY } from '../constants/erp.js';
-
 /** Rounds to paise. Goes through a decimal string because 1.005 * 100 is 100.49999… in floating point. */
 export function round2(n: number): number {
   return Number(`${Math.round(Number(`${n.toFixed(6)}e2`))}e-2`);
@@ -14,15 +12,31 @@ export interface OrderTotals {
   grandTotal: number;
 }
 
-/** Tax and grand total as on the company's documents: GST by state, then rounded to the rupee. */
-export function orderTotals(amounts: number[], gstRate: number, stateCode: string): OrderTotals {
+/**
+ * Tax and grand total as on the company's documents, rounded to the rupee. Within the company's own
+ * state (`homeState`) GST is split into CGST + SGST; otherwise it is IGST.
+ */
+export function orderTotals(amounts: number[], gstRate: number, stateCode: string, homeState: string): OrderTotals {
   const subTotal = round2(amounts.reduce((n, a) => n + round2(a), 0));
-  const local = stateCode === COMPANY.stateCode;
+  const local = stateCode === homeState;
   const half = local ? round2((subTotal * gstRate) / 200) : 0;
   const igst = local ? 0 : round2((subTotal * gstRate) / 100);
   const exact = round2(subTotal + half * 2 + igst);
   const grandTotal = Math.round(exact);
   return { subTotal, cgst: half, sgst: half, igst, roundOff: round2(grandTotal - exact), grandTotal };
+}
+
+/**
+ * The other way round, for a price that already includes GST: splits what was received into its taxable
+ * value and tax, so that the invoice comes to exactly the amount paid.
+ */
+export function inclusiveTotals(total: number, gstRate: number, stateCode: string, homeState: string): OrderTotals {
+  const subTotal = round2((total * 100) / (100 + gstRate));
+  const local = stateCode === homeState;
+  const half = local ? round2((subTotal * gstRate) / 200) : 0;
+  const igst = local ? 0 : round2((subTotal * gstRate) / 100);
+  const roundOff = round2(total - subTotal - half * 2 - igst);
+  return { subTotal, cgst: half, sgst: half, igst, roundOff, grandTotal: total };
 }
 
 export function lineAmount(l: {
@@ -72,9 +86,12 @@ function words(n: number): string[] {
   return n ? [ONES[n]!] : [];
 }
 
-/** Whole rupees in the Indian system: 107050 → "One Lakh Seven Thousand Fifty Only". */
+/** Rupees in the Indian system: 107050 → "One Lakh Seven Thousand Fifty Only". Paise are named when there are any. */
 export function rupeesInWords(amount: number): string {
-  return `${words(Math.round(amount)).join(' ') || 'Zero'} Only`;
+  const total = Math.round(round2(amount) * 100);
+  const paise = total % 100;
+  const rupees = words(Math.floor(total / 100)).join(' ') || 'Zero';
+  return `${rupees}${paise ? ` and ${words(paise).join(' ')} Paise` : ''} Only`;
 }
 
 /** Indian financial year of a YYYY-MM-DD date, as used in document numbers: "26-27". */

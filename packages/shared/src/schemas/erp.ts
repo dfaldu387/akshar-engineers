@@ -24,22 +24,26 @@ const flag = z
 
 /* Customers and suppliers */
 
+export const optionalEmail = z.preprocess(
+  (v) => (v === '' || v === undefined ? null : v),
+  z.email('Enter a valid email').max(254).nullable(),
+);
+export const stateCodeField = z.string().refine((v) => v in GST_STATES, 'Choose the state');
+
 const partyFields = {
   name: requiredText('Name', 200),
   contactPerson: text(120),
   phone: text(40),
-  email: z.preprocess(
-    (v) => (v === '' || v === undefined ? null : v),
-    z.email('Enter a valid email').max(254).nullable(),
-  ),
+  email: optionalEmail,
   gstin: text(15).transform((v) => v?.toUpperCase() ?? null),
-  stateCode: z.string().refine((v) => v in GST_STATES, 'Choose the state'),
+  stateCode: stateCodeField,
   address: text(500),
   isActive: z.boolean().default(true),
 };
-const checkGstin = (v: { gstin: string | null; stateCode: string }, ctx: z.RefinementCtx) => {
+export const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
+export const checkGstin = (v: { gstin: string | null; stateCode: string }, ctx: z.RefinementCtx) => {
   if (!v.gstin) return;
-  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(v.gstin)) {
+  if (!GSTIN_PATTERN.test(v.gstin)) {
     ctx.addIssue({ code: 'custom', path: ['gstin'], message: 'Enter a valid 15-character GSTIN' });
   } else if (v.gstin.slice(0, 2) !== v.stateCode) {
     ctx.addIssue({ code: 'custom', path: ['stateCode'], message: 'State does not match the GSTIN' });

@@ -54,7 +54,10 @@ function mockApi(replies: Record<string, unknown>) {
 }
 
 function show(ui: React.ReactNode, permissions: string[] = [], at = '/') {
-  const auth = { can: (...p: string[]) => p.every((x) => permissions.includes(x)) } as unknown as AuthContextValue;
+  const auth = {
+    admin: { company: { name: 'Akshar Engineers', stateCode: '24' } },
+    can: (...p: string[]) => p.every((x) => permissions.includes(x)),
+  } as unknown as AuthContextValue;
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[at]}>

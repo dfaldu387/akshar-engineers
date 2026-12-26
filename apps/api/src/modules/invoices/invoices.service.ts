@@ -10,7 +10,7 @@ import {
   type ReceiptListQuery,
   type UnbilledDispatch,
 } from '@akshar/shared';
-import { withTransaction, type Tx } from '../../database/db.js';
+import { currentCompany, withTransaction, type Tx } from '../../database/db.js';
 import { dispatches, taxInvoiceLines, taxInvoices } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
@@ -90,7 +90,7 @@ export const invoicesService = {
       order by i.invoice_date desc, i.created_at desc limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
     return {
       items: rows.map(({ total: _t, amount, gstRate, stateCode, ...r }): InvoiceListItem => {
-        const { subTotal, grandTotal } = orderTotals([amount], gstRate, stateCode);
+        const { subTotal, grandTotal } = orderTotals([amount], gstRate, stateCode, currentCompany().stateCode);
         return { ...r, taxable: subTotal, grandTotal };
       }),
       meta: paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0),
@@ -128,6 +128,7 @@ export const invoicesService = {
         lines.map((l) => l.qty * l.rate),
         head.gstRate,
         head.billTo.stateCode,
+        currentCompany().stateCode,
       ),
     };
   },

@@ -1,0 +1,1 @@
+ALTER TABLE "platform"."plans" ALTER COLUMN "price" DROP NOT NULL;

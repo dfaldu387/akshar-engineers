@@ -3,7 +3,7 @@ import request from 'supertest';
 import { passwordSchema, loginSchema, roleListQuerySchema, userCreateSchema } from '@akshar/shared';
 import { app } from '../test/helpers.js';
 import { redact } from './audit.js';
-import { detectImageType } from '../modules/profile/avatar.js';
+import { detectImageType } from './images.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from './crypto.js';
 import { isUniqueViolation } from './db-errors.js';
 import { AppError, errors } from './errors.js';

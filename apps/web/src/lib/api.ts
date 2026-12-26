@@ -5,6 +5,11 @@ export const API_BASE = '/api/v1';
 /** Fired on window when the session cannot be renewed; the auth provider listens for it. */
 export const SESSION_EXPIRED_EVENT = 'akshar:session-expired';
 
+/** Fired when the API answers that the subscription of the company has ended. */
+export const SUBSCRIPTION_ENDED_EVENT = 'akshar:subscription-ended';
+/** Fired when the session of the master admin panel is over. It is separate from the ERP session. */
+export const MASTER_SESSION_EXPIRED_EVENT = 'akshar:master-session-expired';
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ErrorCode | 'NETWORK_ERROR';
@@ -41,9 +46,13 @@ interface RequestOptions {
   skipRefresh?: boolean;
 }
 
+const isMasterPath = (path: string) => path.startsWith('/master/');
+
 /** Reads the readable CSRF cookie that the server sets alongside the auth cookies. */
-export function readCsrfToken(): string | undefined {
-  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+export function readCsrfToken(path = ''): string | undefined {
+  const match = document.cookie.match(
+    isMasterPath(path) ? /(?:^|;\s*)master_csrf_token=([^;]+)/ : /(?:^|;\s*)csrf_token=([^;]+)/,
+  );
   return match?.[1] ? decodeURIComponent(match[1]) : undefined;
 }
 
@@ -81,7 +90,7 @@ async function send<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET') headers['X-CSRF-Token'] = readCsrfToken() ?? '';
+  if (method !== 'GET') headers['X-CSRF-Token'] = readCsrfToken(path) ?? '';
 
   let res: Response;
   try {
@@ -97,10 +106,14 @@ async function send<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.');
   }
 
-  if (res.status === 401 && !opts.skipRefresh && !AUTH_PATHS.includes(path)) {
+  if (res.status === 401 && isMasterPath(path)) {
+    if (path !== '/master/login') window.dispatchEvent(new CustomEvent(MASTER_SESSION_EXPIRED_EVENT));
+  } else if (res.status === 401 && !opts.skipRefresh && !AUTH_PATHS.includes(path)) {
     const renewed = await refreshSession();
     if (renewed) return send<T>(path, { ...opts, skipRefresh: true });
     window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  } else if (res.status === 402) {
+    window.dispatchEvent(new CustomEvent(SUBSCRIPTION_ENDED_EVENT));
   }
 
   const json = (await res.json().catch(() => null)) as

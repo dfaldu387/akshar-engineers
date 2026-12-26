@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncRoute } from '../../utils/async.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
-import { avatarUpload } from './avatar.js';
+import { imageUpload } from '../../utils/images.js';
 import { profileController as c } from './profile.controller.js';
 
 export const profileRouter = Router();
@@ -81,7 +81,7 @@ profileRouter.patch('/password', requirePermission('profile.edit'), asyncRoute(c
  *       413: { $ref: '#/components/responses/PayloadTooLarge' }
  *       415: { $ref: '#/components/responses/UnsupportedMedia' }
  */
-profileRouter.post('/avatar', requirePermission('profile.edit'), avatarUpload, asyncRoute(c.uploadAvatar));
+profileRouter.post('/avatar', requirePermission('profile.edit'), imageUpload('avatar'), asyncRoute(c.uploadAvatar));
 
 /**
  * @openapi

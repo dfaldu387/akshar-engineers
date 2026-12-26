@@ -7,6 +7,10 @@ export const REFRESH_COOKIE = 'refresh_token';
 export const CSRF_COOKIE = 'csrf_token';
 export const CSRF_HEADER = 'x-csrf-token';
 
+export const MASTER_COOKIE = 'master_session';
+export const MASTER_CSRF_COOKIE = 'master_csrf_token';
+const MASTER_COOKIE_PATH = '/api/v1/master';
+
 /** The refresh cookie is only sent to the auth routes that need it. */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
 
@@ -42,4 +46,14 @@ export function clearAuthCookies(res: Response): void {
   res.clearCookie(ACCESS_COOKIE, { ...base, httpOnly: true, path: '/' });
   res.clearCookie(REFRESH_COOKIE, { ...base, httpOnly: true, path: REFRESH_COOKIE_PATH });
   res.clearCookie(CSRF_COOKIE, { ...base, httpOnly: false, path: '/' });
+}
+
+export function setMasterCookies(res: Response, token: string, maxAge: number): void {
+  res.cookie(MASTER_COOKIE, token, { ...base, httpOnly: true, path: MASTER_COOKIE_PATH, maxAge });
+  res.cookie(MASTER_CSRF_COOKIE, randomToken(32), { ...base, httpOnly: false, path: '/', maxAge });
+}
+
+export function clearMasterCookies(res: Response): void {
+  res.clearCookie(MASTER_COOKIE, { ...base, httpOnly: true, path: MASTER_COOKIE_PATH });
+  res.clearCookie(MASTER_CSRF_COOKIE, { ...base, httpOnly: false, path: '/' });
 }

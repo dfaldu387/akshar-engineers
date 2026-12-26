@@ -15,7 +15,7 @@ import {
   type PurchaseOrderLine,
   type ReceiptListQuery,
 } from '@akshar/shared';
-import { withTransaction, type Tx } from '../../database/db.js';
+import { currentCompany, withTransaction, type Tx } from '../../database/db.js';
 import { goodsReceiptLines, goodsReceipts, purchaseOrderLines, purchaseOrders } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
@@ -127,7 +127,7 @@ export const purchaseService = {
       supplier,
       lines,
       receipts,
-      totals: orderTotals(lines.map(lineAmount), head.gstRate, head.stateCode),
+      totals: orderTotals(lines.map(lineAmount), head.gstRate, head.stateCode, currentCompany().stateCode),
     };
   },
 

@@ -74,9 +74,7 @@ export function AuthLayout({
               {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
               <div className="mt-5">{children}</div>
             </div>
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Restricted to authorised Akshar Engineers personnel.
-            </p>
+            <p className="mt-4 text-center text-xs text-muted-foreground">Restricted to authorised personnel.</p>
           </div>
         </main>
       </div>

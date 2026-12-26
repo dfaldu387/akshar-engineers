@@ -10,7 +10,7 @@ import { paginationMeta } from '../../utils/response.js';
 import { authRepository } from '../auth/auth.repository.js';
 import { toAdminProfile } from '../admins/admin.mapper.js';
 import { notify } from '../notifications/notification.service.js';
-import { removeAvatar, storeAvatar } from './avatar.js';
+import { removeImage, storeImage } from '../../utils/images.js';
 
 async function requireAdmin(adminId: string) {
   const row = await authRepository.findAdminById(adminId);
@@ -101,13 +101,13 @@ export const profileService = {
 
   async uploadAvatar(adminId: string, file: Express.Multer.File, req: Request) {
     const current = await requireAdmin(adminId);
-    const avatarUrl = await storeAvatar(adminId, file);
+    const avatarUrl = await storeImage('avatars', adminId, file);
     const [row] = await db
       .update(admins)
       .set({ avatarUrl, updatedAt: new Date() })
       .where(eq(admins.id, adminId))
       .returning();
-    await removeAvatar(current.avatarUrl);
+    await removeImage('avatars', current.avatarUrl);
     await logActivity(
       db,
       { actorId: adminId, action: 'profile.avatar_updated', entityType: 'admin', entityId: adminId },
@@ -123,7 +123,7 @@ export const profileService = {
       .set({ avatarUrl: null, updatedAt: new Date() })
       .where(eq(admins.id, adminId))
       .returning();
-    await removeAvatar(current.avatarUrl);
+    await removeImage('avatars', current.avatarUrl);
     await logActivity(
       db,
       { actorId: adminId, action: 'profile.avatar_removed', entityType: 'admin', entityId: adminId },

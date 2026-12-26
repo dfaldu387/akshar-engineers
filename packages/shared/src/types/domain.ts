@@ -1,3 +1,4 @@
+import type { CompanyProfile } from './platform.js';
 export type AdminStatus = 'active' | 'inactive';
 
 export interface RoleSummary {
@@ -37,6 +38,7 @@ export interface CurrentAdmin extends AdminProfile {
   roles: RoleSummary[];
   permissions: string[];
   isSuperAdmin: boolean;
+  company: CompanyProfile;
 }
 
 export interface AdminListItem extends AdminProfile {

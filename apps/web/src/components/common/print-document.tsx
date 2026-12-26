@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { COMPANY } from '@akshar/shared';
+import type { CompanyProfile } from '@akshar/shared';
+import { useAuth } from '../../hooks/use-auth';
+
+export type Letterhead = Pick<CompanyProfile, 'name' | 'address' | 'phone' | 'email' | 'gstin'> &
+  Partial<Pick<CompanyProfile, 'website' | 'logoUrl' | 'showFormNumbers'>>;
 
 /**
- * The paper version of what is on screen, in the company's own format. It is only visible when
+ * The paper version of what is on screen, on the letterhead of the signed-in user's company unless `from` names
+ * another sender. It is only visible when
  * printing (or saving as PDF), when it replaces the whole page: see `.print-document` in index.css.
  */
 export function PrintDocument({
@@ -11,6 +16,7 @@ export function PrintDocument({
   formNo,
   landscape = false,
   signature = true,
+  from,
   children,
 }: {
   title: string;
@@ -18,32 +24,39 @@ export function PrintDocument({
   formNo?: string;
   landscape?: boolean;
   signature?: boolean;
+  from?: Letterhead;
   children: ReactNode;
 }) {
+  const own = useAuth().admin?.company;
+  const company: Letterhead | undefined = from ?? own;
+  if (!company) return null;
+  const contact = [company.phone, company.email, company.website].filter(Boolean).join(' | ');
   return createPortal(
     <div className="print-document">
       <style>{`@media print { @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; } }`}</style>
       <header className="flex items-end justify-between border-b-2 border-[#0058A0] pb-2">
-        <img src="/akshar-logo.png" alt="Akshar Engineers" className="h-12 w-auto" />
+        {company.logoUrl ? (
+          <img src={company.logoUrl} alt={company.name} className="h-12 w-auto max-w-[260px] object-contain" />
+        ) : (
+          <p className="text-[20px] font-bold text-[#0058A0]">{company.name}</p>
+        )}
         <div className="text-right text-[9px] leading-snug">
-          <p className="font-semibold">Works &amp; Office</p>
-          {COMPANY.address.map((l) => (
-            <p key={l}>{l}</p>
-          ))}
-          <p>
-            Contact: {COMPANY.phone} | {COMPANY.email} | {COMPANY.website}
-          </p>
+          {from ? null : <p className="font-semibold">Works &amp; Office</p>}
+          <p className="whitespace-pre-line">{company.address}</p>
+          {contact ? <p>Contact: {contact}</p> : null}
         </div>
       </header>
       <div className="relative my-2 text-center">
         <h1 className="text-[15px] font-bold uppercase tracking-wide">{title}</h1>
-        {formNo ? <span className="absolute right-0 top-1 text-[9px] font-semibold">{formNo}</span> : null}
+        {formNo && company.showFormNumbers ? (
+          <span className="absolute right-0 top-1 text-[9px] font-semibold">{formNo}</span>
+        ) : null}
       </div>
       {children}
       {signature ? (
         <div className="mt-6 flex break-inside-avoid justify-end text-[10px]">
           <div className="text-center">
-            <p className="font-semibold">For, {COMPANY.name}</p>
+            <p className="font-semibold">For, {company.name.toUpperCase()}</p>
             <p className="mt-12">(Authorised Signatory)</p>
           </div>
         </div>
@@ -140,16 +153,19 @@ export function PrintTotals({
   words,
   totals,
   notes,
+  from,
 }: {
   words: string;
+  from?: Letterhead;
   totals: ReactNode;
   notes: Array<[label: string, value: string | null]>;
 }) {
+  const { admin } = useAuth();
   return (
     <div className="mt-2 grid break-inside-avoid grid-cols-[3fr_2fr] border border-black text-[10px]">
       <div className="space-y-1 border-r border-black p-2">
         <p>
-          <b>GSTIN No.:</b> {COMPANY.gstin}
+          <b>GSTIN No.:</b> {(from ?? admin?.company)?.gstin ?? '-'}
         </p>
         <p>
           <b>Bill Amount:</b> <i>{words}</i>

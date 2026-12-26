@@ -1,12 +1,14 @@
 import type { Request } from 'express';
 import type { CurrentAdmin, ForgotPasswordInput, LoginInput, ResetPasswordInput } from '@akshar/shared';
 import { env } from '../../config/env.js';
-import { db, withTransaction } from '../../database/db.js';
+import { companyByEmail, companyById, companyProfile, firstCompany } from '../../database/companies.js';
+import { currentCompany, db, enterCompany, withTransaction } from '../../database/db.js';
 import { errors } from '../../utils/errors.js';
 import { dummyPasswordHash, hashPassword, randomToken, sha256, verifyPassword } from '../../utils/crypto.js';
 import { signAccessToken } from '../../utils/jwt.js';
 import { logActivity, clientIp, userAgentOf } from '../../utils/audit.js';
 import { sendMail } from '../../utils/mailer.js';
+import { shopToday } from '../../utils/query.js';
 import { loadPrincipal } from '../rbac/principal.js';
 import { toAdminProfile } from '../admins/admin.mapper.js';
 import { notify } from '../notifications/notification.service.js';
@@ -21,9 +23,22 @@ export interface IssuedSession {
 const minutes = (n: number) => n * 60_000;
 const refreshExpiry = () => new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60_000);
 
+/**
+ * Tokens that arrive without a signed-in user start with the id of their company, which tells us whose
+ * tables to look in. Tokens issued before there were several companies have no prefix.
+ */
+const companyToken = (bytes: number) => `${currentCompany().id}.${randomToken(bytes)}`;
+async function enterCompanyOf(token: string): Promise<boolean> {
+  const [id, secret] = token.split('.');
+  const company = secret === undefined ? await firstCompany() : /^[0-9a-f-]{36}$/.test(id!) && (await companyById(id!));
+  if (!company || company.status !== 'active') return false;
+  enterCompany(company);
+  return true;
+}
+
 /** Creates a new session row (refresh token stored as digest only) and an access token bound to it. */
 async function createSessionTokens(adminId: string, req: Request) {
-  const refreshToken = randomToken(48);
+  const refreshToken = companyToken(48);
   const expiresAt = refreshExpiry();
   const [session] = await authRepository.createSession({
     adminId,
@@ -32,7 +47,11 @@ async function createSessionTokens(adminId: string, req: Request) {
     ipAddress: clientIp(req),
     userAgent: userAgentOf(req),
   });
-  return { refreshToken, accessToken: signAccessToken({ sub: adminId, sid: session!.id }), sessionId: session!.id };
+  return {
+    refreshToken,
+    accessToken: signAccessToken({ sub: adminId, sid: session!.id, cid: currentCompany().id }),
+    sessionId: session!.id,
+  };
 }
 
 export async function buildCurrentAdmin(adminId: string): Promise<CurrentAdmin> {
@@ -50,6 +69,7 @@ export async function buildCurrentAdmin(adminId: string): Promise<CurrentAdmin> 
     })),
     permissions: principal.permissions,
     isSuperAdmin: principal.isSuperAdmin,
+    company: companyProfile(currentCompany(), await shopToday()),
   };
 }
 
@@ -72,6 +92,10 @@ export const authService = {
     const email = input.email;
     const ipAddress = clientIp(req);
     const userAgent = userAgentOf(req);
+
+    // An unknown email is handled like a wrong password in the first company, so it cannot be told apart.
+    const company = (await companyByEmail(email)) ?? (await firstCompany());
+    enterCompany(company);
 
     await assertNotLocked(email);
 
@@ -115,6 +139,7 @@ export const authService = {
       });
       throw errors.inactive();
     }
+    if (company.status !== 'active') throw errors.companySuspended();
 
     const issued = await withTransaction(async (tx) => {
       const tokens = await createSessionTokens(admin.id, req);
@@ -133,14 +158,15 @@ export const authService = {
 
   /** Rotates the refresh token: the old value stops working the moment a new one is issued. */
   async refresh(refreshToken: string): Promise<Omit<IssuedSession, 'admin'>> {
-    const session = await authRepository.findActiveSessionByRefreshHash(sha256(refreshToken));
+    const known = await enterCompanyOf(refreshToken);
+    const session = known && (await authRepository.findActiveSessionByRefreshHash(sha256(refreshToken)));
     if (!session || session.status !== 'active') {
       throw errors.unauthenticated('Your session has ended. Please sign in again.');
     }
-    const newRefresh = randomToken(48);
+    const newRefresh = companyToken(48);
     await authRepository.rotateSession(session.id, sha256(newRefresh), refreshExpiry());
     return {
-      accessToken: signAccessToken({ sub: session.adminId, sid: session.id }),
+      accessToken: signAccessToken({ sub: session.adminId, sid: session.id, cid: currentCompany().id }),
       refreshToken: newRefresh,
     };
   },
@@ -161,10 +187,13 @@ export const authService = {
    * so the endpoint cannot be used to enumerate admin emails.
    */
   async requestPasswordReset(input: ForgotPasswordInput, req: Request): Promise<void> {
+    const company = await companyByEmail(input.email);
+    if (!company || company.status !== 'active') return;
+    enterCompany(company);
     const admin = await authRepository.findActiveAdminByEmail(input.email);
     if (!admin) return;
 
-    const token = randomToken(32);
+    const token = companyToken(32);
     await authRepository.createResetToken(
       admin.id,
       sha256(token),
@@ -180,13 +209,14 @@ export const authService = {
 
     await sendMail({
       to: admin.email,
-      subject: `Reset your ${env.APP_NAME} admin password`,
+      subject: `Reset your ${company.name} admin password`,
       text: `We received a request to reset your password.\n\nReset link (valid ${env.PASSWORD_RESET_TTL_MINUTES} minutes):\n${link}\n\nIf you did not request this, you can ignore this email.`,
     });
   },
 
   async resetPassword(input: ResetPasswordInput, req: Request): Promise<void> {
-    const record = await authRepository.findUsableResetToken(sha256(input.token));
+    const known = await enterCompanyOf(input.token);
+    const record = known && (await authRepository.findUsableResetToken(sha256(input.token)));
     if (!record) throw errors.validation('This reset link is invalid or has expired');
 
     const admin = await authRepository.findAdminById(record.adminId);

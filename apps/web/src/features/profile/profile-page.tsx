@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { History, LogOut, Monitor, ShieldCheck, Trash2, Upload, UserCircle } from 'lucide-react';
+import { CreditCard, History, LogOut, Monitor, ShieldCheck, Trash2, Upload, UserCircle } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Skeleton } from '../../components/ui/skeleton';
 import { cn } from '../../lib/utils';
@@ -33,6 +33,7 @@ import { ME_QUERY_KEY } from '../../contexts/auth-context';
 import { ApiError, applyFieldIssues } from '../../lib/api';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { profileService } from '../../services/profile.service';
+import { SubscriptionTab } from './subscription-tab';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_AVATAR = ['image/png', 'image/jpeg', 'image/webp'];
@@ -42,6 +43,7 @@ const TABS = [
   { id: 'security', label: 'Security', icon: ShieldCheck },
   { id: 'sessions', label: 'Active sessions', icon: Monitor },
   { id: 'history', label: 'Login history', icon: History },
+  { id: 'billing', label: 'Subscription & Billing', icon: CreditCard },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -58,7 +60,8 @@ export function ProfilePage() {
   });
 
   const requested = params.get('tab');
-  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : 'personal';
+  const tabs = TABS.filter((t) => t.id !== 'billing' || can('subscription.view'));
+  const tab: TabId = tabs.some((t) => t.id === requested) ? (requested as TabId) : 'personal';
   const selectTab = (id: TabId) => setParams(id === 'personal' ? {} : { tab: id }, { replace: true });
 
   if (!canView) return null;
@@ -103,7 +106,7 @@ export function ProfilePage() {
         aria-label="Profile sections"
         className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5"
       >
-        {TABS.map(({ id, label, icon: Icon }) => {
+        {tabs.map(({ id, label, icon: Icon }) => {
           const selected = tab === id;
           return (
             <button
@@ -153,6 +156,7 @@ export function ProfilePage() {
             </div>
           ) : null}
           {tab === 'sessions' ? <SessionsCard canEdit={canEdit} /> : null}
+          {tab === 'billing' ? <SubscriptionTab /> : null}
           {tab === 'history' ? (
             <div className="grid min-w-0 gap-6 xl:grid-cols-3">
               <div className="min-w-0 xl:col-span-2">
