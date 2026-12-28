@@ -75,6 +75,7 @@ Optional sample work orders (marked `DEMO-`, plus two transcribed from real rout
 ```bash
 npm run db:seed-demo
 npm run db:seed-items               # Parts & Materials list from the client's documents (real data, also for live)
+npm run db:import-sheets -- "<folder>"  # checks the client's Excel data sheets; add --apply to save them (real data, also for live)
 npm run db:seed-demo-orders          # sales, purchase, stock and production samples; run after db:seed-demo
 npm run db:seed-demo -- --remove     # removes the DEMO- work orders with their log, plan and stock
 ```
@@ -173,7 +174,7 @@ No SMTP transport is wired up yet. In development the reset link is printed to t
 
 1. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, a real `WEB_ORIGIN` and `API_PUBLIC_URL`.
 2. Put the API and web build behind HTTPS, and keep the API on a private network if possible.
-3. Review and run `npm run db:migrate` against production **only with explicit approval**; seeding is idempotent.
+3. Review and run `npm run db:migrate` against production **only with explicit approval**, then `npm run db:seed` **on every update**: it gives the default roles the permissions of new modules. Without it only the Super Admin can use them. It is safe to repeat.
 4. Create the Super Admin with the CLI. Store the password in a password manager.
 5. When a web server such as nginx on the same machine forwards requests to the API:
    - set `TRUST_PROXY=loopback` and have it send `X-Forwarded-For` (nginx: `$proxy_add_x_forwarded_for`), otherwise the login history and login limit see one address for everybody;
