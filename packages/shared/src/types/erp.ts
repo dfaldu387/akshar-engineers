@@ -9,7 +9,7 @@ import type {
 } from '../constants/erp.js';
 import type { OrderTotals } from '../lib/money.js';
 import type { LogFigures } from '../lib/production.js';
-import type { JobState } from '../constants/planning.js';
+import type { JobCardStatus, JobState, StageType } from '../constants/planning.js';
 
 /* All dates are YYYY-MM-DD and all local times are the shop's (IST). */
 
@@ -203,6 +203,81 @@ export interface ProductionOptions {
   machines: Machine[];
   workOrders: Array<{ woNo: string; partName: string; metal: string; jobQty: number }>;
   operators: string[];
+  /** Cards that are issued or running. */
+  jobCards: Array<
+    Pick<
+      JobCardListItem,
+      | 'id'
+      | 'cardNo'
+      | 'woNo'
+      | 'stageName'
+      | 'machineId'
+      | 'operatorName'
+      | 'setup'
+      | 'cycleTimeSec'
+      | 'qty'
+      | 'madeQty'
+    >
+  >;
+}
+
+/** One operation of a work order, given to one machine and operator. */
+export interface JobCardListItem {
+  id: string;
+  cardNo: string;
+  issuedOn: string;
+  status: JobCardStatus;
+  workOrderId: string;
+  woNo: string;
+  customerCode: string;
+  partName: string;
+  metal: string;
+  deliveryDate: string | null;
+  stageId: string;
+  stageName: string;
+  stageType: StageType;
+  machineId: string;
+  machineCode: string;
+  operatorName: string | null;
+  setup: string | null;
+  qty: number;
+  cycleTimeSec: number;
+  /** From the production log entries made on this card. */
+  madeQty: number;
+  rejectedQty: number;
+  workedMin: number;
+  startedOn: string | null;
+  /** Closed by hand, so it can be opened again. */
+  isClosed: boolean;
+}
+
+export interface JobCardDetail extends JobCardListItem {
+  instructions: string | null;
+  jobQty: number;
+  partCode: string | null;
+  size: string | null;
+  drawingNo: string | null;
+  drawingRev: string | null;
+  batchNo: string | null;
+  heatNo: string | null;
+  createdBy: string | null;
+  logs: ProductionLogEntry[];
+}
+
+/** What the form for a new job card needs to know about a work order. */
+export interface JobCardJob {
+  workOrderId: string;
+  woNo: string;
+  partName: string;
+  metal: string;
+  jobQty: number;
+  /** Open machine stages, with the pieces already put on cards for each setup. */
+  stages: Array<{
+    id: string;
+    name: string;
+    type: StageType;
+    cards: Array<{ setup: string | null; qty: number }>;
+  }>;
 }
 
 export interface ProductionLogEntry extends LogFigures {
@@ -227,6 +302,8 @@ export interface ProductionLogEntry extends LogFigures {
   downtimeMin: number;
   downtimeReason: string | null;
   remark: string | null;
+  jobCardId: string | null;
+  jobCardNo: string | null;
 }
 
 export interface MachinePlanItem {

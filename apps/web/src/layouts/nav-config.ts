@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Factory,
   FileText,
+  IdCard,
   IndianRupee,
   Layers,
   MessagesSquare,
@@ -50,6 +51,13 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: [],
     children: [
       { id: 'sales-orders', title: 'Sales Orders', icon: FileText, to: '/sales-orders', permissions: ['sales.view'] },
+      {
+        id: 'work-orders',
+        title: 'Work Orders',
+        icon: ClipboardList,
+        to: '/work-orders',
+        permissions: ['planning.view'],
+      },
       { id: 'invoices', title: 'Tax Invoices', icon: IndianRupee, to: '/invoices', permissions: ['invoices.view'] },
       { id: 'customers', title: 'Customers', icon: Building2, to: '/customers', permissions: ['sales.view'] },
     ],
@@ -104,13 +112,7 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: [],
     children: [
       { id: 'planning', title: 'Planning Board', icon: Workflow, to: '/planning', permissions: ['planning.view'] },
-      {
-        id: 'work-orders',
-        title: 'Work Orders',
-        icon: ClipboardList,
-        to: '/work-orders',
-        permissions: ['planning.view'],
-      },
+      { id: 'job-cards', title: 'Job Cards', icon: IdCard, to: '/job-cards', permissions: ['production.view'] },
       {
         id: 'production-log',
         title: 'Production Log',

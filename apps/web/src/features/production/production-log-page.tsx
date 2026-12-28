@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,14 +14,15 @@ import {
 import { ConfirmDialog } from '../../components/common/confirm-dialog';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { FilterDropdown } from '../../components/common/filter-dropdown';
+import { FormField } from '../../components/common/form-field';
 import { PageHeader } from '../../components/common/page-header';
 import { PermissionGuard } from '../../components/common/permission-guard';
 import { PrintDocument, PrintTable } from '../../components/common/print-document';
-import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/record-dialog';
+import { FieldGrid, RecordDialog, errorAt, type FieldDef } from '../../components/common/record-dialog';
 import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
+import { Input, Select } from '../../components/ui/input';
 import { usePermission } from '../../hooks/use-auth';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
@@ -93,6 +95,11 @@ export function ProductionLogPage() {
           <p className="text-xs text-muted-foreground">
             {l.partName} · {l.metal}
           </p>
+          {l.jobCardId ? (
+            <Link to={`/job-cards/${l.jobCardId}`} className="text-xs text-primary hover:underline">
+              {l.jobCardNo}
+            </Link>
+          ) : null}
         </>
       ),
     },
@@ -301,6 +308,7 @@ export function ProductionLogPage() {
 }
 
 const BLANK = {
+  jobCardId: '',
   machineId: '',
   operatorName: '',
   woNo: '',
@@ -331,6 +339,15 @@ export function LogDialog({
   onClose: () => void;
 }) {
   const machines = (options?.machines ?? []).filter((m) => m.isActive || m.id === entry?.machineId);
+  const cards = options?.jobCards ?? [];
+  const cardChoices = cards.map((c) => ({
+    value: c.id,
+    label: `${c.cardNo} · ${c.woNo} · ${c.stageName}${c.setup ? `, setup ${c.setup}` : ''} · ${formatNumber(c.madeQty)} of ${formatNumber(c.qty)} made`,
+  }));
+  // The card of an entry being corrected may be completed by now.
+  if (entry?.jobCardId && !cards.some((c) => c.id === entry.jobCardId)) {
+    cardChoices.unshift({ value: entry.jobCardId, label: `${entry.jobCardNo} · ${entry.woNo}` });
+  }
   const fields: FieldDef[] = [
     { name: 'logDate', label: 'Date', type: 'date', required: true },
     {
@@ -398,6 +415,31 @@ export function LogDialog({
             : null;
         return (
           <div className="space-y-3">
+            {cardChoices.length ? (
+              <FormField label="Job card" error={errorAt(form.formState.errors, 'jobCardId')}>
+                <Select
+                  value={String(v.jobCardId ?? '')}
+                  onChange={(e) => {
+                    form.setValue('jobCardId', e.target.value);
+                    form.clearErrors('jobCardId');
+                    const card = cards.find((c) => c.id === e.target.value);
+                    if (!card) return;
+                    form.setValue('woNo', card.woNo);
+                    form.setValue('machineId', card.machineId);
+                    form.setValue('setup', card.setup ?? '');
+                    form.setValue('cycleTimeSec', String(card.cycleTimeSec));
+                    if (card.operatorName) form.setValue('operatorName', card.operatorName);
+                  }}
+                >
+                  <option value="">Without a job card</option>
+                  {cardChoices.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            ) : null}
             <FieldGrid fields={fields} form={form} />
             <p role="status" className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm tabular-nums">
               {job ? `${job.partName}, ${job.metal}, job of ${formatNumber(job.jobQty)}. ` : ''}

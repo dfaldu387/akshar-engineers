@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GST_STATES, ITEM_TYPES, MACHINE_PROCESSES, ORDER_MODE_KEYS, ORDER_STATUSES } from '../constants/erp.js';
+import { JOB_CARD_STATUSES } from '../constants/planning.js';
 import { shiftMinutes } from '../lib/production.js';
 import { pageQuerySchema } from './admin.js';
 import {
@@ -207,6 +208,7 @@ export const productionLogSchema = z
     downtimeMin: minutes,
     downtimeReason: text(200),
     remark: text(500),
+    jobCardId: optionalId,
   })
   .superRefine((v, ctx) => {
     if (v.rejectedQty > v.actualQty) {
@@ -220,6 +222,26 @@ export const productionLogSchema = z
     }
   });
 export type ProductionLogInput = z.infer<typeof productionLogSchema>;
+
+export const jobCardSchema = z.object({
+  stageId: requiredId('Operation'),
+  issuedOn: dateField,
+  machineId: requiredId('Machine'),
+  /** May be left open and written on the printed card. */
+  operatorName: text(80).transform((v) => v?.toUpperCase() ?? null),
+  setup: text(40),
+  qty: requiredInt('Quantity', 1),
+  cycleTimeSec: requiredInt('Cycle time', 1),
+  instructions: text(1000),
+});
+export type JobCardInput = z.infer<typeof jobCardSchema>;
+export const jobCardListQuerySchema = pageQuerySchema.extend({
+  search,
+  status: z.enum(JOB_CARD_STATUSES).optional(),
+  machineId: z.uuid().optional(),
+  workOrderId: z.uuid().optional(),
+});
+export type JobCardListQuery = z.infer<typeof jobCardListQuerySchema>;
 
 export const machinePlanSchema = z.object({
   machineId: requiredId('Machine'),

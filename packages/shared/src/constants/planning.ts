@@ -36,6 +36,16 @@ export const DEFAULT_ROUTE: readonly StageType[] = [
   'dispatch',
 ];
 
+/** Stages done on the shop's own machines. Only these get job cards; the others are recorded on the work order. */
+export const JOB_CARD_STAGES: readonly StageType[] = ['cutting', 'turning', 'milling', 'other'];
+
+/**
+ * Worked out, never stored: running once production is logged; completed when the pieces are made, someone closed
+ * the card, or its stage is complete; cancelled with the card or its work order.
+ */
+export const JOB_CARD_STATUSES = ['issued', 'running', 'completed', 'cancelled'] as const;
+export type JobCardStatus = (typeof JOB_CARD_STATUSES)[number];
+
 export const MAX_ROUTE_STAGES = 20;
 
 export const HOLD_REASONS = {

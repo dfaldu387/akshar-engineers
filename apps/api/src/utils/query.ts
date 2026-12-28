@@ -42,6 +42,7 @@ const NUMBER_COLUMNS = {
   purchase_orders: 'po_no',
   goods_receipts: 'grn_no',
   material_issues: 'issue_no',
+  job_cards: 'card_no',
 } as const;
 
 /**

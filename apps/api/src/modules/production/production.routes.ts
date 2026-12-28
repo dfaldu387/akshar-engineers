@@ -1,12 +1,20 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { machinePlanSchema, machineSchema, productionLogSchema, reportQuerySchema } from '@akshar/shared';
+import {
+  jobCardListQuerySchema,
+  jobCardSchema,
+  machinePlanSchema,
+  machineSchema,
+  productionLogSchema,
+  reportQuerySchema,
+} from '@akshar/shared';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
 import { parse } from '../../middleware/validate.js';
 import { asyncRoute } from '../../utils/async.js';
 import { uuidParam } from '../../utils/query.js';
 import { sendOk } from '../../utils/response.js';
+import { jobCardsService } from './job-cards.service.js';
 import { productionService } from './production.service.js';
 
 export const productionRouter = Router();
@@ -146,3 +154,74 @@ productionRouter.delete(
     sendOk(res, { deleted: true });
   }),
 );
+
+/**
+ * @openapi
+ * /production/job-cards:
+ *   get:
+ *     tags: [Production]
+ *     summary: Job cards, newest first
+ *     parameters:
+ *       - { name: search, in: query, schema: { type: string } }
+ *       - { name: status, in: query, schema: { type: string, enum: [issued, running, completed, cancelled] } }
+ *       - { name: machineId, in: query, schema: { type: string, format: uuid } }
+ *       - { name: workOrderId, in: query, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Job cards }
+ *   post:
+ *     tags: [Production]
+ *     summary: Issue a job card for one operation (PUT /production/job-cards/{id} edits it; POST .../close, .../reopen and .../cancel)
+ *     responses:
+ *       201: { description: Job card }
+ * /production/job-cards/job:
+ *   get:
+ *     tags: [Production]
+ *     summary: Open machine operations of a work order and the pieces already on job cards
+ *     parameters:
+ *       - { name: woNo, in: query, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Work order }
+ */
+productionRouter.get(
+  '/job-cards',
+  requirePermission('production.view'),
+  asyncRoute(async (req: Request, res: Response) => {
+    const { items, meta } = await jobCardsService.list(parse(jobCardListQuerySchema, req.query));
+    sendOk(res, items, 200, meta);
+  }),
+);
+productionRouter.get(
+  '/job-cards/job',
+  requirePermission('production.view'),
+  asyncRoute(async (req: Request, res: Response) =>
+    sendOk(res, await jobCardsService.job(parse(z.object({ woNo: z.string().trim().min(1).max(30) }), req.query).woNo)),
+  ),
+);
+productionRouter.get(
+  '/job-cards/:id',
+  requirePermission('production.view'),
+  asyncRoute(async (req: Request, res: Response) => sendOk(res, await jobCardsService.get(uuidParam(req)))),
+);
+productionRouter.post(
+  '/job-cards',
+  requirePermission('production.edit'),
+  asyncRoute(async (req: Request, res: Response) =>
+    sendOk(res, await jobCardsService.create(parse(jobCardSchema, req.body), req), 201),
+  ),
+);
+productionRouter.put(
+  '/job-cards/:id',
+  requirePermission('production.edit'),
+  asyncRoute(async (req: Request, res: Response) =>
+    sendOk(res, await jobCardsService.update(uuidParam(req), parse(jobCardSchema, req.body), req)),
+  ),
+);
+for (const action of ['close', 'reopen', 'cancel'] as const) {
+  productionRouter.post(
+    `/job-cards/:id/${action}`,
+    requirePermission('production.edit'),
+    asyncRoute(async (req: Request, res: Response) =>
+      sendOk(res, await jobCardsService.setState(uuidParam(req), action, req)),
+    ),
+  );
+}

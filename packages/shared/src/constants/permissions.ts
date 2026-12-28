@@ -276,7 +276,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     action: 'view',
     category: PERMISSION_CATEGORIES.production,
     label: 'View',
-    description: 'View the production log and machine plan',
+    description: 'View job cards, the production log and the machine plan',
   },
   {
     key: 'production.edit',
@@ -284,7 +284,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     action: 'edit',
     category: PERMISSION_CATEGORIES.production,
     label: 'Edit',
-    description: 'Manage machines and the machine plan, and delete log entries',
+    description: 'Issue and manage job cards, machines and the machine plan, and delete log entries',
   },
   {
     key: 'production.record',

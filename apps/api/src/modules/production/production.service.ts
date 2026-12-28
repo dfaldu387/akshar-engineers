@@ -18,6 +18,7 @@ import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
 import { fieldError, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import { openJobCards, startFromCard } from './job-cards.js';
 
 const toMachine = ({ createdAt: _createdAt, ...m }: typeof machines.$inferSelect): Machine => m;
 
@@ -53,8 +54,9 @@ export async function findLogs(where: SQL): Promise<ProductionLogEntry[]> {
       l.setup, l.cycle_time_sec as "cycleTimeSec", to_char(l.start_time, 'HH24:MI') as "startTime",
       to_char(l.end_time, 'HH24:MI') as "endTime", l.actual_qty as "actualQty", l.rejected_qty as "rejectedQty",
       l.setter_name as "setterName", l.setting_min as "settingMin", l.downtime_min as "downtimeMin",
-      l.downtime_reason as "downtimeReason", l.remark
+      l.downtime_reason as "downtimeReason", l.remark, l.job_card_id as "jobCardId", c.card_no as "jobCardNo"
     from production_logs l join machines m on m.id = l.machine_id join work_orders w on w.id = l.work_order_id
+      left join job_cards c on c.id = l.job_card_id
     where ${where}
     order by l.log_date desc, m.code, l.start_time`);
   return rows.map((r) => ({ ...r, ...logFigures(r) }));
@@ -62,7 +64,7 @@ export async function findLogs(where: SQL): Promise<ProductionLogEntry[]> {
 
 export const productionService = {
   async options(): Promise<ProductionOptions> {
-    const [machineRows, jobs, operators] = await Promise.all([
+    const [machineRows, jobs, operators, cards] = await Promise.all([
       db.select().from(machines).orderBy(asc(machines.code)),
       rowsOf<ProductionOptions['workOrders'][number]>(sql`
         select w.wo_no as "woNo", w.part_name as "partName", w.metal, w.job_qty as "jobQty" from work_orders w
@@ -72,8 +74,14 @@ export const productionService = {
       rowsOf<{ name: string }>(sql`
         select distinct operator_name as name from production_logs
         where log_date > current_date - 180 order by 1 limit 200`),
+      openJobCards(),
     ]);
-    return { machines: machineRows.map(toMachine), workOrders: jobs, operators: operators.map((o) => o.name) };
+    return {
+      machines: machineRows.map(toMachine),
+      workOrders: jobs,
+      operators: operators.map((o) => o.name),
+      jobCards: cards,
+    };
   },
 
   async saveMachine(id: string | null, input: MachineInput, req: Request): Promise<Machine> {
@@ -104,6 +112,7 @@ export const productionService = {
         : [undefined];
       if (id && !before) throw errors.notFound('Log entry');
       const { machine, wo } = await resolve(tx, input, before);
+      if (input.jobCardId) await startFromCard(tx, input, wo.id, before?.jobCardId ?? null, req);
       const values = { ...fields, operatorName: fields.operatorName.toUpperCase(), workOrderId: wo.id };
       const [row] = id
         ? await tx.update(productionLogs).set(values).where(eq(productionLogs.id, id)).returning()

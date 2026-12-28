@@ -8,6 +8,10 @@ import type {
   InvoiceInput,
   InvoiceListItem,
   IssueJob,
+  JobCardDetail,
+  JobCardInput,
+  JobCardJob,
+  JobCardListItem,
   Machine,
   MachineInput,
   MachinePlanInput,
@@ -47,6 +51,8 @@ export interface ListParams {
   overdue?: boolean;
   includeInactive?: boolean;
   includeEmpty?: boolean;
+  machineId?: string;
+  workOrderId?: string;
 }
 
 export type PartyPath = 'customers' | 'suppliers';
@@ -119,6 +125,8 @@ export const invoiceService = {
     api.put<null>(`/invoices/dispatches/${dispatchId}`, input),
 };
 
+export type JobCardAction = 'close' | 'reopen' | 'cancel';
+
 export const productionService = {
   options: async () => (await api.get<ProductionOptions>('/production/options')).data,
   saveMachine: (id: string | null, input: MachineInput) =>
@@ -130,6 +138,15 @@ export const productionService = {
       ? api.put<ProductionLogEntry>(`/production/logs/${id}`, input)
       : api.post<ProductionLogEntry>('/production/logs', input),
   deleteLog: (id: string) => api.delete<unknown>(`/production/logs/${id}`),
+  jobCards: (params: ListParams) =>
+    api.get<JobCardListItem[]>('/production/job-cards', params) as Page<JobCardListItem>,
+  jobCard: async (id: string) => (await api.get<JobCardDetail>(`/production/job-cards/${id}`)).data,
+  jobCardJob: async (woNo: string) => (await api.get<JobCardJob>('/production/job-cards/job', { woNo })).data,
+  saveJobCard: (id: string | null, input: JobCardInput) =>
+    id
+      ? api.put<JobCardDetail>(`/production/job-cards/${id}`, input)
+      : api.post<JobCardDetail>('/production/job-cards', input),
+  setJobCard: (id: string, action: JobCardAction) => api.post<JobCardDetail>(`/production/job-cards/${id}/${action}`),
   plan: async (includeDone: boolean) => (await api.get<MachinePlanItem[]>('/production/plan', { includeDone })).data,
   savePlan: (id: string | null, input: MachinePlanInput) =>
     id ? api.put<unknown>(`/production/plan/${id}`, input) : api.post<unknown>('/production/plan', input),

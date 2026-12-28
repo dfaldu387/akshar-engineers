@@ -50,6 +50,13 @@
       "when": 1798441083451,
       "tag": "0006_team_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798450129250,
+      "tag": "0007_job_cards",
+      "breakpoints": true
     }
   ]
 }

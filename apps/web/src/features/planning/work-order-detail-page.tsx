@@ -20,6 +20,7 @@ import { activitySummary } from '../../lib/activity';
 import { formatDateTime, formatDay, formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { PLANNING_KEY, planningService } from '../../services/planning.service';
+import { WorkOrderJobCards } from '../production/work-order-job-cards';
 import { MaterialIssueForm } from '../stock/material-issue-form';
 import { StateBadge, plural, whereabouts } from './planning-parts';
 import { StageActionDialog, type FormAction } from './stage-action-dialog';
@@ -193,6 +194,8 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
         </CardHeader>
         <ProcessTable stages={wo.stages} currentId={current?.id} />
       </Card>
+
+      <WorkOrderJobCards wo={wo} canIssue={open} />
 
       <div className="grid gap-3 xl:grid-cols-3">
         <Card className="xl:col-span-2">

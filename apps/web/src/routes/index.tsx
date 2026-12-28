@@ -114,6 +114,16 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     lazy(() => import('../features/orders/parties-page').then((m) => ({ default: m.SuppliersPage }))),
   ],
   [
+    '/job-cards',
+    'production.view',
+    lazy(() => import('../features/production/job-cards-page').then((m) => ({ default: m.JobCardsPage }))),
+  ],
+  [
+    '/job-cards/:jobCardId',
+    'production.view',
+    lazy(() => import('../features/production/job-card-page').then((m) => ({ default: m.JobCardPage }))),
+  ],
+  [
     '/production-log',
     'production.view',
     lazy(() => import('../features/production/production-log-page').then((m) => ({ default: m.ProductionLogPage }))),

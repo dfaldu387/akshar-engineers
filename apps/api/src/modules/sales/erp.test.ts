@@ -16,6 +16,10 @@ import {
   type MachinePlanItem,
   type MaterialIssueDetail,
   type Party,
+  type JobCardDetail,
+  type JobCardJob,
+  type JobCardListItem,
+  type ProductionOptions,
   type ProductionReport,
   type PurchaseOrderDetail,
   type PurchaseRegisterRow,
@@ -421,6 +425,70 @@ describe('sales, purchase, production and reports', () => {
       expect(fixed.efficiency).toBe(100);
       await ok(sa.delete(`/api/v1/production/logs/${entry.id}`), 200);
       expect((await sa.get(`/api/v1/production/logs?${range}`)).body.data).toHaveLength(0);
+    });
+
+    it('issues job cards and follows them through the production log', async () => {
+      const m = await ok(sa.post('/api/v1/production/machines', { code: 'T-17', process: 'turning' }));
+      const wo = await workOrder();
+      const JC = '/api/v1/production/job-cards';
+      const job: JobCardJob = (await sa.get(`${JC}/job?woNo=r-1`)).body.data;
+      // Inspection and dispatch are recorded on the work order itself.
+      expect(job.stages.every((s) => ['cutting', 'turning', 'milling', 'other'].includes(s.type))).toBe(true);
+      const stage = job.stages[0]!;
+      const inspection = wo.stages.find((s: { type: string }) => s.type === 'inspection');
+      const card = {
+        stageId: stage.id,
+        issuedOn: day(),
+        machineId: m.id,
+        operatorName: 'vikash',
+        setup: '1',
+        qty: job.jobQty - 1,
+        cycleTimeSec: 60,
+        instructions: 'Check the bore',
+      };
+      if (inspection) expect(paths(await sa.post(JC, { ...card, stageId: inspection.id }))).toEqual(['stageId']);
+      expect(paths(await sa.post(JC, { ...card, qty: job.jobQty + 1 }))).toEqual(['qty']);
+      const first = await ok(sa.post(JC, card));
+      expect(first).toMatchObject({ status: 'issued', operatorName: 'VIKASH', woNo: 'R-1', madeQty: 0 });
+      expect(first.cardNo).toMatch(/^JC\/\d\d-\d\d\/1$/);
+      // One piece is left in this setup; another setup works on all of them again. Two people at once cannot both take it.
+      expect(paths(await sa.post(JC, { ...card, qty: 2 }))).toEqual(['qty']);
+      const race = await Promise.all([sa.post(JC, { ...card, qty: 1 }), sa.post(JC, { ...card, qty: 1 })]);
+      expect(race.map((r) => r.status).sort()).toEqual([201, 400]);
+      const second = race.find((r) => r.status === 201)!.body.data;
+      await ok(sa.post(JC, { ...card, setup: '2', qty: job.jobQty }));
+
+      const log = { ...LOG, machineId: m.id, jobCardId: first.id, actualQty: 1, rejectedQty: 1 };
+      const entry = await ok(sa.post('/api/v1/production/logs', log));
+      expect(entry).toMatchObject({ jobCardId: first.id, jobCardNo: first.cardNo });
+      const running: JobCardDetail = (await sa.get(`${JC}/${first.id}`)).body.data;
+      expect(running).toMatchObject({
+        status: 'running',
+        madeQty: 1,
+        rejectedQty: 1,
+        workedMin: 600,
+        startedOn: day(),
+      });
+      expect(running.logs).toHaveLength(1);
+      const after = (await sa.get(`/api/v1/work-orders/${wo.id}`)).body.data;
+      expect(after.stages[0]).toMatchObject({ status: 'in_progress', machineNo: 'T-17', operatorName: 'VIKASH' });
+
+      expect((await sa.post(`${JC}/${first.id}/cancel`)).status).toBe(409);
+      expect((await ok(sa.post(`${JC}/${first.id}/close`), 200)).status).toBe('completed');
+      expect(paths(await sa.post('/api/v1/production/logs', log))).toEqual(['jobCardId']);
+      // An entry already on the card can still be corrected.
+      await ok(sa.put(`/api/v1/production/logs/${entry.id}`, log), 200);
+      expect((await ok(sa.post(`${JC}/${first.id}/reopen`), 200)).status).toBe('running');
+      expect(paths(await sa.put(`${JC}/${first.id}`, { ...card, qty: job.jobQty }))).toEqual(['qty']);
+      expect((await ok(sa.post(`${JC}/${second.id}/cancel`), 200)).status).toBe('cancelled');
+      await ok(sa.put(`${JC}/${first.id}`, { ...card, qty: job.jobQty }), 200);
+      await ok(sa.post('/api/v1/production/logs', { ...log, actualQty: job.jobQty - 1 }));
+
+      const list = await sa.get(`${JC}?status=completed&search=r-1&workOrderId=${wo.id}&machineId=${m.id}`);
+      expect(list.body.data.map((c: JobCardListItem) => c.id)).toEqual([first.id]);
+      expect(list.body.meta.total).toBe(1);
+      const options: ProductionOptions = (await sa.get('/api/v1/production/options')).body.data;
+      expect(options.jobCards.map((c) => c.setup)).toEqual(['2']);
     });
 
     it('plans machines, showing end times, clashes, late jobs and progress', async () => {

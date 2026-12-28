@@ -590,6 +590,40 @@ export const machines = pgTable('machines', {
   createdAt: createdAt(),
 });
 
+/** Orders one operation of a work order on one machine. What was made on it comes from the production log. */
+export const jobCards = pgTable(
+  'job_cards',
+  {
+    id: id(),
+    cardNo: varchar('card_no', { length: 30 }).notNull().unique(),
+    workOrderId: uuid('work_order_id')
+      .notNull()
+      .references(() => workOrders.id, { onDelete: 'cascade' }),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => workOrderStages.id, { onDelete: 'cascade' }),
+    issuedOn: date('issued_on').notNull(),
+    machineId: uuid('machine_id')
+      .notNull()
+      .references(() => machines.id, { onDelete: 'restrict' }),
+    operatorName: varchar('operator_name', { length: 80 }),
+    setup: varchar('setup', { length: 40 }),
+    qty: integer('qty').notNull(),
+    cycleTimeSec: integer('cycle_time_sec').notNull(),
+    instructions: text('instructions'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('job_cards_work_order_idx').on(t.workOrderId),
+    index('job_cards_stage_idx').on(t.stageId),
+    index('job_cards_machine_idx').on(t.machineId),
+    check('job_cards_qty_chk', sql`${t.qty} > 0`),
+  ],
+);
+
 /** Daily Production Log Sheet (F/PRD/05): one row per operator, machine and job in a shift. */
 export const productionLogs = pgTable(
   'production_logs',
@@ -614,10 +648,12 @@ export const productionLogs = pgTable(
     downtimeMin: integer('downtime_min').notNull().default(0),
     downtimeReason: varchar('downtime_reason', { length: 200 }),
     remark: text('remark'),
+    jobCardId: uuid('job_card_id').references(() => jobCards.id, { onDelete: 'set null' }),
     createdBy: createdBy(),
     createdAt: createdAt(),
   },
   (t) => [
+    index('production_logs_job_card_idx').on(t.jobCardId),
     index('production_logs_date_idx').on(t.logDate),
     index('production_logs_machine_idx').on(t.machineId, t.logDate),
     index('production_logs_work_order_idx').on(t.workOrderId),

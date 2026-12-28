@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   IssueJob,
   Item,
+  JobCardJob,
   Party,
   ProductionOptions,
   RejectionRegisterRow,
@@ -14,6 +15,7 @@ import type {
 } from '@akshar/shared';
 import { AuthContext, type AuthContextValue } from '../contexts/auth-context';
 import { InvoiceForm } from '../features/invoices/invoice-form';
+import { JobCardForm } from '../features/production/job-card-form';
 import { LogDialog } from '../features/production/production-log-page';
 import { monthRange, ReportsPage } from '../features/reports/reports-page';
 import { SalesOrderForm } from '../features/sales/sales-order-form';
@@ -145,12 +147,26 @@ describe('sales order form', () => {
 });
 
 it('production log entry shows target and efficiency before saving', async () => {
-  mockApi({});
+  const sent = mockApi({});
   const user = userEvent.setup();
   const options: ProductionOptions = {
     machines: [{ id: PNEUCON.id, code: 'T-2', process: 'turning', isActive: true }],
     workOrders: [{ woNo: 'S-1269', partName: 'BALL', metal: 'SS316', jobQty: 75 }],
     operators: [],
+    jobCards: [
+      {
+        id: '7b0f3f39-6f5c-4a57-9c1e-333333333333',
+        cardNo: 'JC/26-27/1',
+        woNo: 'S-1269',
+        stageName: 'Turning-1',
+        machineId: PNEUCON.id,
+        operatorName: 'VIKASH',
+        setup: '1',
+        cycleTimeSec: 90,
+        qty: 75,
+        madeQty: 0,
+      },
+    ],
   };
   show(<LogDialog entry={null} draft={{}} options={options} onSaved={vi.fn()} onClose={vi.fn()} />);
   await user.type(screen.getByLabelText(/Work order/), 's-1269');
@@ -159,6 +175,66 @@ it('production log entry shows target and efficiency before saving', async () =>
   const status = screen.getByRole('status');
   expect(status).toHaveTextContent('BALL, SS316, job of 75.');
   expect(status).toHaveTextContent('720 min worked, target 480, efficiency 75.0%');
+
+  // A job card fills in the rest and goes along with the entry.
+  await user.clear(screen.getByLabelText(/Work order/));
+  await user.selectOptions(screen.getByLabelText('Job card'), '7b0f3f39-6f5c-4a57-9c1e-333333333333');
+  expect(screen.getByLabelText(/Work order/)).toHaveValue('S-1269');
+  expect(screen.getByLabelText(/Operator/)).toHaveValue('VIKASH');
+  await user.type(screen.getByLabelText('Date', { exact: false }), '2026-12-20');
+  await user.click(screen.getByRole('button', { name: 'Save entry' }));
+  await waitFor(() =>
+    expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({
+      jobCardId: '7b0f3f39-6f5c-4a57-9c1e-333333333333',
+      machineId: PNEUCON.id,
+      setup: '1',
+    }),
+  );
+});
+
+it('job card form offers the pieces that are not on a card yet', async () => {
+  const stage = (id: string, name: string, cards: JobCardJob['stages'][number]['cards']) => ({
+    id: `7b0f3f39-6f5c-4a57-9c1e-44444444444${id}`,
+    name,
+    type: 'turning' as const,
+    cards,
+  });
+  const job: JobCardJob = {
+    workOrderId: 'w',
+    woNo: 'R-1',
+    partName: 'STEM',
+    metal: 'SS304',
+    jobQty: 100,
+    stages: [stage('1', 'Turning-1', [{ setup: '1', qty: 60 }]), stage('2', 'Turning-2', [])],
+  };
+  const sent = mockApi({
+    '/production/options': {
+      machines: [{ id: PNEUCON.id, code: 'T-2', process: 'turning', isActive: true }],
+      workOrders: [],
+      operators: [],
+      jobCards: [],
+    } satisfies ProductionOptions,
+    '/job-cards/job': job,
+    '/production/job-cards': { id: 'c', cardNo: 'JC/26-27/2' },
+  });
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  show(<JobCardForm onClose={onClose} />);
+  await user.type(screen.getByLabelText(/Work order/), 'r-1');
+  await waitFor(() => expect(screen.getByLabelText(/Quantity/)).toHaveValue(100));
+  await user.type(screen.getByLabelText('Setup'), '1');
+  expect(screen.getByLabelText(/Quantity/)).toHaveValue(40);
+  expect(screen.getByRole('status')).toHaveTextContent('60 already on job cards for Turning-1 setup 1, 40 left.');
+  await user.selectOptions(screen.getByLabelText(/Machine/), PNEUCON.id);
+  await user.type(screen.getByLabelText(/Cycle time/), '90');
+  await user.click(screen.getByRole('button', { name: 'Issue job card' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({
+    stageId: job.stages[0]!.id,
+    qty: 40,
+    operatorName: null,
+    instructions: null,
+  });
 });
 
 describe('tax invoice form', () => {
@@ -305,7 +381,14 @@ describe('reports', () => {
 it('puts the new pages in the menu and trail by permission', () => {
   const menu = (...held: string[]) =>
     visibleNav(NAV_ITEMS, (...p) => p.every((x) => held.includes(x))).map((i) => [i.id, i.children?.map((c) => c.id)]);
-  expect(menu('production.view')).toEqual([['production', ['production-log', 'machine-plan']]]);
+  expect(menu('production.view')).toEqual([['production', ['job-cards', 'production-log', 'machine-plan']]]);
+  // Work orders are listed under Sales, the board that tracks them under Production.
+  expect(menu('planning.view')).toEqual([
+    ['sales', ['work-orders']],
+    ['production', ['planning']],
+  ]);
+  expect(buildCrumbs('/work-orders').map((c) => c.label)).toEqual(['Sales', 'Work Orders']);
+  expect(buildCrumbs('/job-cards/abc').map((c) => c.label)).toEqual(['Production', 'Job Cards', 'Details']);
   expect(menu('sales.view', 'reports.view')).toEqual([
     ['sales', ['sales-orders', 'customers']],
     ['reports', undefined],
