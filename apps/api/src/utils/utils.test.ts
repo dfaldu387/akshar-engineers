@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { Request } from 'express';
 import request from 'supertest';
 import { passwordSchema, loginSchema, roleListQuerySchema, userCreateSchema } from '@akshar/shared';
+import { limitKey } from '../middleware/rate-limit.js';
 import { app } from '../test/helpers.js';
 import { redact } from './audit.js';
 import { detectImageType } from './images.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from './crypto.js';
 import { isUniqueViolation } from './db-errors.js';
 import { AppError, errors } from './errors.js';
+import { signAccessToken } from './jwt.js';
 
 describe('audit redaction', () => {
   it('removes credential-like keys at any depth and keeps safe values', () => {
@@ -156,5 +159,17 @@ describe('HTTP edge behaviour', () => {
         '/dashboard/summary',
       ]),
     );
+  });
+});
+
+describe('request limits', () => {
+  it('count signed-in people for themselves and everybody else by address', () => {
+    const from = (token?: string) => ({ ip: '10.0.0.5', cookies: token ? { access_token: token } : {} }) as Request;
+    const token = (sub: string) => signAccessToken({ sub, sid: 's', cid: 'c' });
+    expect(limitKey(from(token('one')))).not.toBe(limitKey(from(token('two'))));
+    expect(limitKey(from(token('one')))).toBe('user:one');
+    // A made-up token must not buy a fresh allowance.
+    expect(limitKey(from('made-up'))).toBe('ip:10.0.0.5');
+    expect(limitKey(from())).toBe('ip:10.0.0.5');
   });
 });

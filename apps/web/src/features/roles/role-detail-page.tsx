@@ -27,6 +27,7 @@ export function RoleDetailPage() {
   const queryClient = useQueryClient();
   const { can } = useAuth();
   const canAssign = can('permissions.assign');
+  const canSee = can('permissions.view');
 
   const role = useQuery({
     queryKey: ['role', roleId],
@@ -37,6 +38,7 @@ export function RoleDetailPage() {
   const catalogue = useQuery({
     queryKey: ['permissions', 'grouped'],
     queryFn: async () => (await permissionsService.grouped()).data as PermissionGroup[],
+    enabled: canSee,
   });
   const flat = useMemo(() => (catalogue.data ?? []).flatMap((g) => g.permissions), [catalogue.data]);
 
@@ -134,7 +136,7 @@ export function RoleDetailPage() {
                   <span className="tabular-nums" data-testid="perm-count">
                     {selected.size}
                   </span>
-                  <span className="text-muted-foreground"> of {flat.length}</span>
+                  {canSee ? <span className="text-muted-foreground"> of {flat.length}</span> : null}
                 </Row>
                 <Row label="Last updated">{formatDate(data.updatedAt)}</Row>
               </>
@@ -147,11 +149,13 @@ export function RoleDetailPage() {
             <div>
               <CardTitle>Permission matrix</CardTitle>
               <CardDescription>
-                {isLocked
-                  ? 'The Super Admin role always holds every permission, so it cannot be edited.'
-                  : readOnly
-                    ? 'You can view this role’s permissions. Changing them requires the “Assign permissions” permission.'
-                    : 'Tick what this role may do. Changes are previewed before they are saved.'}
+                {!canSee
+                  ? 'What this role may see and do.'
+                  : isLocked
+                    ? 'The Super Admin role always holds every permission, so it cannot be edited.'
+                    : readOnly
+                      ? 'You can view this role’s permissions. Changing them requires the “Assign permissions” permission.'
+                      : 'Tick what this role may do. Changes are previewed before they are saved.'}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -172,7 +176,12 @@ export function RoleDetailPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {catalogue.isPending || role.isPending ? (
+            {!canSee ? (
+              <EmptyState
+                title="You cannot see the permissions of a role"
+                description="Ask an administrator for the “View permissions” permission."
+              />
+            ) : catalogue.isPending || role.isPending ? (
               <LoadingSkeleton rows={6} />
             ) : catalogue.isError ? (
               <ErrorState message={catalogue.error.message} onRetry={() => catalogue.refetch()} />

@@ -36,6 +36,7 @@ export const openApiSpec = swaggerJsdoc({
       { name: 'Authentication' },
       { name: 'Profile' },
       { name: 'Dashboard' },
+      { name: 'Chat' },
       { name: 'Sales' },
       { name: 'Invoices' },
       { name: 'Purchase' },

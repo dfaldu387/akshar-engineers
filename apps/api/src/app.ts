@@ -12,6 +12,7 @@ import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler, notFoundHandler, requestId } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { chatRouter } from './modules/chat/chat.routes.js';
 import { profileRouter } from './modules/profile/profile.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -34,7 +35,7 @@ import { apiRoute } from './utils/route-prefix.js';
 export function createApp(): Express {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  app.set('trust proxy', env.TRUST_PROXY === 'loopback' ? 'loopback' : false);
 
   app.use(requestId);
 
@@ -107,6 +108,7 @@ export function createApp(): Express {
   app.use(apiRoute('/master'), masterRouter);
   app.use(apiRoute('/auth'), authRouter);
   app.use(apiRoute('/profile'), profileRouter);
+  app.use(apiRoute('/chat'), chatRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);
   app.use(apiRoute('/customers'), customersRouter);
   app.use(apiRoute('/sales-orders'), salesOrdersRouter);

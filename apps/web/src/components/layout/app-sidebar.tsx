@@ -9,6 +9,7 @@ import { cn } from '../../lib/utils';
 import { Tooltip } from '../ui/tooltip';
 import { Button } from '../ui/button';
 import { UserAvatar } from '../common/user-avatar';
+import { useChatBadge } from '../../features/chat/chat-context';
 import { AksharLogo } from './auth-layout';
 
 /** The logo of the user's company, or its name while it has none. A folded menu shows Akshar's mark or the initials. */
@@ -31,6 +32,23 @@ const ROW_IDLE = 'text-muted-foreground hover:bg-muted hover:text-foreground';
 const ROW_ACTIVE = 'bg-accent text-accent-foreground shadow-[inset_3px_0_0_hsl(var(--primary))]';
 
 /** Renders one navigation level. Nested groups expand inline; collapsed groups open via their first child. */
+/** Messages waiting in the team chat. */
+function ChatBadge({ collapsed }: { collapsed: boolean }) {
+  const waiting = useChatBadge();
+  if (!waiting) return null;
+  return (
+    <span
+      aria-label={`${waiting} waiting`}
+      className={cn(
+        'flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-semibold leading-none text-destructive-foreground',
+        collapsed ? 'absolute right-0.5 top-0.5' : 'ml-auto',
+      )}
+    >
+      {waiting > 99 ? '99+' : waiting}
+    </span>
+  );
+}
+
 function NavList({
   items,
   collapsed,
@@ -64,10 +82,13 @@ function NavList({
             to={item.to!}
             onClick={onNavigate}
             aria-label={collapsed ? item.title : undefined}
-            className={({ isActive }) => cn(ROW, collapsed && 'justify-center px-2', isActive ? ROW_ACTIVE : ROW_IDLE)}
+            className={({ isActive }) =>
+              cn(ROW, 'relative', collapsed && 'justify-center px-2', isActive ? ROW_ACTIVE : ROW_IDLE)
+            }
           >
             <item.icon className="size-4 shrink-0" aria-hidden="true" />
             {collapsed ? null : <span className="truncate">{item.title}</span>}
+            {item.id === 'chat' ? <ChatBadge collapsed={collapsed} /> : null}
           </NavLink>
         );
         return (
@@ -178,7 +199,7 @@ export function AppSidebar() {
     <aside
       data-collapsed={collapsed}
       className={cn(
-        'sticky top-0 z-40 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
+        'sticky top-[var(--notice-height)] z-40 hidden h-[calc(100dvh-var(--notice-height))] shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
         collapsed ? 'w-16' : 'w-60',
       )}
       aria-label="Sidebar"

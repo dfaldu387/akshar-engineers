@@ -1,6 +1,7 @@
 import type { ItemType, MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -802,7 +803,197 @@ export const taxInvoiceLines = pgTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* team chat                                                                   */
+/* -------------------------------------------------------------------------- */
+
+const seqColumn = (name: string) => bigint(name, { mode: 'number' });
+const byAdmin = (name = 'admin_id') =>
+  uuid(name)
+    .notNull()
+    .references(() => admins.id, { onDelete: 'cascade' });
+
+/** Channels, and direct conversations between two or more people (or with oneself). */
+export const chatChannels = pgTable(
+  'chat_channels',
+  {
+    id: id(),
+    kind: varchar('kind', { length: 10 }).notNull().default('channel'),
+    name: varchar('name', { length: 60 }),
+    /** Sorted member ids, so that the same people always share one direct conversation. */
+    dmKey: text('dm_key').unique(),
+    topic: varchar('topic', { length: 250 }),
+    description: varchar('description', { length: 500 }),
+    isPrivate: boolean('is_private').notNull().default(false),
+    isGeneral: boolean('is_general').notNull().default(false),
+    createdBy: uuid('created_by').references(() => admins.id, { onDelete: 'set null' }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('chat_channels_name_uidx').on(t.name),
+    uniqueIndex('chat_channels_general_uidx')
+      .on(t.isGeneral)
+      .where(sql`${t.isGeneral}`),
+    check('chat_channels_kind_chk', sql`(${t.kind} = 'channel') = (${t.name} is not null)`),
+  ],
+);
+
+export const chatMembers = pgTable(
+  'chat_members',
+  {
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+    lastReadSeq: seqColumn('last_read_seq').notNull().default(0),
+    starred: boolean('starred').notNull().default(false),
+    /** A direct conversation taken off the list; the next message brings it back. */
+    hidden: boolean('hidden').notNull().default(false),
+    notify: varchar('notify', { length: 10 }).notNull().default('all'),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.adminId] }), index('chat_members_admin_idx').on(t.adminId)],
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: id(),
+    seq: seqColumn('seq').notNull().generatedAlwaysAsIdentity().unique(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => admins.id, { onDelete: 'set null' }),
+    parentId: uuid('parent_id').references((): AnyPgColumn => chatMessages.id, { onDelete: 'cascade' }),
+    broadcast: boolean('broadcast').notNull().default(false),
+    kind: varchar('kind', { length: 10 }).notNull().default('user'),
+    body: text('body').notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    /** The text and files are erased with it; the row stays so that replies keep their place. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
+    pinnedBy: uuid('pinned_by').references(() => admins.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('chat_messages_channel_idx').on(t.channelId, t.seq),
+    index('chat_messages_parent_idx').on(t.parentId, t.seq),
+    index('chat_messages_author_idx').on(t.authorId, t.seq),
+  ],
+);
+
+export const chatMentions = pgTable(
+  'chat_mentions',
+  {
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.adminId] }), index('chat_mentions_admin_idx').on(t.adminId)],
+);
+
+export const chatReactions = pgTable(
+  'chat_reactions',
+  {
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+    emoji: varchar('emoji', { length: 32 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.adminId, t.emoji] })],
+);
+
+/** Files wait here without a message until the message they belong to is sent. */
+export const chatFiles = pgTable(
+  'chat_files',
+  {
+    id: id(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id').references(() => chatMessages.id, { onDelete: 'cascade' }),
+    uploadedBy: uuid('uploaded_by').references(() => admins.id, { onDelete: 'set null' }),
+    name: varchar('name', { length: 200 }).notNull(),
+    size: integer('size').notNull(),
+    /** Set for images only, from their content. */
+    imageType: varchar('image_type', { length: 20 }),
+    storageKey: varchar('storage_key', { length: 100 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('chat_files_message_idx').on(t.messageId), index('chat_files_channel_idx').on(t.channelId)],
+);
+
+/** Who follows which thread, and how far they have read it. */
+export const chatThreadFollows = pgTable(
+  'chat_thread_follows',
+  {
+    rootId: uuid('root_id')
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+    following: boolean('following').notNull().default(true),
+    lastReadSeq: seqColumn('last_read_seq').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.rootId, t.adminId] }), index('chat_thread_follows_admin_idx').on(t.adminId)],
+);
+
+export const chatSaved = pgTable(
+  'chat_saved',
+  {
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+    remindAt: timestamp('remind_at', { withTimezone: true }),
+    reminded: boolean('reminded').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.adminId] }), index('chat_saved_admin_idx').on(t.adminId)],
+);
+
+export const chatScheduled = pgTable(
+  'chat_scheduled',
+  {
+    id: id(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: 'cascade' }),
+    adminId: byAdmin(),
+    parentId: uuid('parent_id').references(() => chatMessages.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
+    error: varchar('error', { length: 200 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('chat_scheduled_send_at_idx').on(t.sendAt), index('chat_scheduled_admin_idx').on(t.adminId)],
+);
+
+export const chatProfiles = pgTable('chat_profiles', {
+  adminId: byAdmin().primaryKey(),
+  statusEmoji: varchar('status_emoji', { length: 32 }),
+  statusText: varchar('status_text', { length: 100 }),
+  statusUntil: timestamp('status_until', { withTimezone: true }),
+  dndUntil: timestamp('dnd_until', { withTimezone: true }),
+  isAway: boolean('is_away').notNull().default(false),
+});
+
 export const schema = {
+  chatChannels,
+  chatMembers,
+  chatMessages,
+  chatMentions,
+  chatReactions,
+  chatFiles,
+  chatThreadFollows,
+  chatSaved,
+  chatScheduled,
+  chatProfiles,
   stockLots,
   stockCounts,
   materialIssues,

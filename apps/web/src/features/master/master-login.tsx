@@ -24,7 +24,7 @@ export function MasterLogin({ onSignedIn }: { onSignedIn: (admin: MasterAdmin) =
     }
   });
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="flex min-h-[calc(100dvh-var(--notice-height))] items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm p-6">
         <h1 className="text-2xl font-semibold">Master Admin</h1>
         <p className="mt-1 text-sm text-muted-foreground">Companies, plans and subscriptions.</p>

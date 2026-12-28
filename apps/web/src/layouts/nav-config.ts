@@ -9,6 +9,7 @@ import {
   FileText,
   IndianRupee,
   Layers,
+  MessagesSquare,
   LayoutDashboard,
   PackageCheck,
   PackageMinus,
@@ -40,6 +41,7 @@ export interface NavItem {
 /** Single source of truth for navigation. Items the admin cannot access are removed, not just disabled. */
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutDashboard, to: '/dashboard', permissions: ['dashboard.view'] },
+  { id: 'chat', title: 'Team Chat', icon: MessagesSquare, to: '/chat', permissions: ['chat.view'] },
   {
     id: 'sales',
     title: 'Sales',

@@ -1,6 +1,8 @@
 import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { closeDatabase, requireCompanyScope } from './database/db.js';
+import { chatHub } from './modules/chat/chat.hub.js';
+import { startChatScheduler } from './modules/chat/chat.scheduler.js';
 
 requireCompanyScope();
 const app = createApp();
@@ -17,14 +19,19 @@ const server = app.listen(env.API_PORT, (err?: Error) => {
   }
 });
 
-server.requestTimeout = 30_000;
+const stopChatScheduler = startChatScheduler();
+
+// Long enough to upload a chat file over a slow line.
+server.requestTimeout = 120_000;
 server.headersTimeout = 35_000;
 
 function shutdown(signal: string) {
   console.log(`[api] ${signal} received, shutting down`);
+  stopChatScheduler();
   server.close(() => {
     void closeDatabase().then(() => process.exit(0));
   });
+  chatHub.closeAll();
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 

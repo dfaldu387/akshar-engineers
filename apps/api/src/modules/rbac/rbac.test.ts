@@ -343,6 +343,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       const modules = grouped.body.data.map((g: { module: string }) => g.module);
       expect(modules).toEqual([
         'dashboard',
+        'chat',
         'sales',
         'invoices',
         'purchase',
@@ -439,7 +440,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       expect(summary.body.data.totals.activeUsers + summary.body.data.totals.inactiveUsers).toBe(
         summary.body.data.totals.adminUsers,
       );
-      expect(summary.body.data.totals.permissions).toBe(42);
+      expect(summary.body.data.totals.permissions).toBe(46);
       expect(summary.body.data.roleDistribution.find((r: { name: string }) => r.name === 'Super Admin')).toBeTruthy();
     });
 

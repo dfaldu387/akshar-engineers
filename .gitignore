@@ -11,6 +11,8 @@ Thumbs.db
 .env.*
 .env.example
 apps/api/uploads/
+apps/api/uploads-private/
+apps/api/test-uploads-private/
 
 # Editor
 .vscode/

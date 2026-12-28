@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/auth-context';
 import { ThemeProvider } from './contexts/theme-context';
 import { SidebarProvider } from './contexts/sidebar-context';
 import { TooltipProvider } from './components/ui/tooltip';
+import { DevelopmentNotice } from './components/layout/development-notice';
 import { AppRoutes } from './routes';
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
         <BrowserRouter>
           <AuthProvider>
             <SidebarProvider>
+              <DevelopmentNotice />
               <AppRoutes />
               <Toaster position="top-right" richColors closeButton />
             </SidebarProvider>

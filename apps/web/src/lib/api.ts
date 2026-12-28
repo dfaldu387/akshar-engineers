@@ -3,6 +3,8 @@ import type { ApiFailure, ErrorCode, FieldIssue, PaginationMeta } from '@akshar/
 export const API_BASE = '/api/v1';
 
 /** Fired on window when the session cannot be renewed; the auth provider listens for it. */
+/** Announces that the reader is about to sign out, while requests still work. */
+export const SIGNING_OUT_EVENT = 'akshar:signing-out';
 export const SESSION_EXPIRED_EVENT = 'akshar:session-expired';
 
 /** Fired when the API answers that the subscription of the company has ended. */
@@ -43,6 +45,7 @@ interface RequestOptions {
   query?: object;
   signal?: AbortSignal;
   /** Internal: prevents refresh loops. */
+  lastWord?: boolean;
   skipRefresh?: boolean;
 }
 
@@ -56,17 +59,21 @@ export function readCsrfToken(path = ''): string | undefined {
   return match?.[1] ? decodeURIComponent(match[1]) : undefined;
 }
 
-let inflightRefresh: Promise<boolean> | null = null;
+type Renewal = 'renewed' | 'ended' | 'unavailable';
+let inflightRefresh: Promise<Renewal> | null = null;
 
-/** Single-flight refresh: concurrent 401s share one refresh call. */
-function refreshSession(): Promise<boolean> {
+/**
+ * Single-flight refresh: concurrent 401s share one refresh call. A server that is busy or down
+ * says nothing about the session, so nobody is signed out for it.
+ */
+function refreshSession(): Promise<Renewal> {
   inflightRefresh ??= fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'X-CSRF-Token': readCsrfToken() ?? '' },
   })
-    .then((res) => res.ok)
-    .catch(() => false)
+    .then((res): Renewal => (res.ok ? 'renewed' : res.status === 401 || res.status === 403 ? 'ended' : 'unavailable'))
+    .catch((): Renewal => 'unavailable')
     .finally(() => {
       inflightRefresh = null;
     });
@@ -100,6 +107,7 @@ async function send<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>
       headers,
       body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
       signal: opts.signal,
+      keepalive: opts.lastWord,
     });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
@@ -109,8 +117,11 @@ async function send<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>
   if (res.status === 401 && isMasterPath(path)) {
     if (path !== '/master/login') window.dispatchEvent(new CustomEvent(MASTER_SESSION_EXPIRED_EVENT));
   } else if (res.status === 401 && !opts.skipRefresh && !AUTH_PATHS.includes(path)) {
-    const renewed = await refreshSession();
-    if (renewed) return send<T>(path, { ...opts, skipRefresh: true });
+    const renewal = await refreshSession();
+    if (renewal === 'renewed') return send<T>(path, { ...opts, skipRefresh: true });
+    if (renewal === 'unavailable') {
+      throw new ApiError(503, 'NETWORK_ERROR', 'The server is not answering right now. Please try again in a minute.');
+    }
     window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
   } else if (res.status === 402) {
     window.dispatchEvent(new CustomEvent(SUBSCRIPTION_ENDED_EVENT));
@@ -136,6 +147,10 @@ export const api = {
   post: <T>(path: string, body?: unknown) => send<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => send<T>(path, { method: 'PATCH', body }),
   put: <T>(path: string, body?: unknown) => send<T>(path, { method: 'PUT', body }),
+  /** Sent even while the page closes. It never renews the sign-in. */
+  lastWord: (path: string, body: unknown) => {
+    send(path, { method: 'POST', body, lastWord: true, skipRefresh: true }).catch(() => undefined);
+  },
   delete: <T>(path: string) => send<T>(path, { method: 'DELETE' }),
   upload: <T>(path: string, form: FormData) => send<T>(path, { method: 'POST', body: form }),
 };

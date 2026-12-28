@@ -30,6 +30,8 @@
     --input: 210 15% 79%;
     --ring: 207 100% 38%;
     --radius: 0.375rem;
+    /* Room taken by the development notice above every page; 0 without it. */
+    --notice-height: 0px;
   }
 
   .dark {
@@ -63,6 +65,10 @@
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  :root:has([data-development-notice]) {
+    --notice-height: 1.5rem;
   }
 
   body {

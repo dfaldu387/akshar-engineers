@@ -65,6 +65,18 @@ describe('login and route protection', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 
+  it('offers to try again, not the login form, when the server cannot answer', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(429, { success: false, error: { code: 'RATE_LIMITED', message: 'Too busy' } }),
+    );
+    renderApp('/dashboard');
+    expect(await screen.findByText('Too busy')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Welcome back' })).not.toBeInTheDocument();
+    fetchMock.mockResolvedValue(json(200, { success: true, data: ADMIN }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Dashboard home')).toBeInTheDocument();
+  });
+
   it('validates the form before any request is made', async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(

@@ -30,6 +30,10 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
+      'chat.view',
+      'chat.create',
+      'chat.edit',
+      'chat.delete',
       'planning.view',
       'planning.create',
       'planning.edit',
@@ -78,6 +82,8 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
+      'chat.view',
+      'chat.create',
       'planning.view',
       'planning.create',
       'planning.edit',
@@ -113,6 +119,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
+      'chat.view',
       'planning.view',
       'planning.record',
       'production.view',
@@ -130,6 +137,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
+      'chat.view',
       'planning.view',
       'production.view',
       'stock.view',

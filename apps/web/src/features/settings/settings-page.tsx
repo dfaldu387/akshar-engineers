@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { APP_VERSION, UNDER_DEVELOPMENT } from '@akshar/shared';
 import { PageHeader } from '../../components/common/page-header';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -33,6 +34,11 @@ export function SettingsPage() {
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <dt className="text-muted-foreground">Environment</dt>
                 <dd className="font-medium text-foreground capitalize">{info.data?.environment}</dd>
+                <dt className="text-muted-foreground">Version</dt>
+                <dd className="font-medium text-foreground">
+                  {APP_VERSION}
+                  {UNDER_DEVELOPMENT ? ' (under development)' : ''}
+                </dd>
                 <dt className="text-muted-foreground">API version</dt>
                 <dd className="font-medium text-foreground">{info.data?.apiVersion}</dd>
               </dl>

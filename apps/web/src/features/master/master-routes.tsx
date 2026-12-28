@@ -54,7 +54,7 @@ export function MasterRoutes() {
     window.dispatchEvent(new CustomEvent(MASTER_SESSION_EXPIRED_EVENT));
   };
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-[calc(100dvh-var(--notice-height))] bg-background">
       <MasterHeader admin={me.data} onSignOut={signOut} />
       <main className="mx-auto w-full max-w-[1400px] px-4 py-4 lg:px-5">
         <Routes>
@@ -71,7 +71,7 @@ export function MasterRoutes() {
 
 function MasterHeader({ admin, onSignOut }: { admin: MasterAdmin; onSignOut: () => void }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card">
+    <header className="sticky top-[var(--notice-height)] z-30 border-b border-border bg-card">
       <div className="mx-auto flex min-h-14 max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1.5 lg:px-5">
         <p className="font-heading text-base font-semibold text-primary">Master Admin</p>
         <nav aria-label="Master navigation" className="flex gap-1">

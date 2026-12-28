@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CurrentAdmin, LoginInput } from '@akshar/shared';
-import { ApiError, SESSION_EXPIRED_EVENT, SUBSCRIPTION_ENDED_EVENT } from '../lib/api';
+import { ApiError, SESSION_EXPIRED_EVENT, SIGNING_OUT_EVENT, SUBSCRIPTION_ENDED_EVENT } from '../lib/api';
 import { authService } from '../services/auth.service';
 
 export const ME_QUERY_KEY = ['auth', 'me'] as const;
@@ -11,6 +11,9 @@ export interface AuthContextValue {
   admin: CurrentAdmin | null | undefined;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** Set when the server could not say who is signed in; that is not the same as being signed out. */
+  error: Error | null;
+  retry: () => void;
   isSuperAdmin: boolean;
   /** True when the admin holds ALL of the given permissions. Super Admin always passes. */
   can: (...permissions: string[]) => boolean;
@@ -39,6 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const admin = meQuery.data;
+  const error = admin === undefined ? meQuery.error : null;
+  const { refetch } = meQuery;
 
   useEffect(() => {
     const onExpired = () => {
@@ -71,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    window.dispatchEvent(new CustomEvent(SIGNING_OUT_EVENT));
     try {
       await authService.logout();
     } catch {
@@ -87,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       admin,
       isLoading: meQuery.isPending,
       isAuthenticated: Boolean(admin),
+      error,
+      retry: () => void refetch(),
       isSuperAdmin,
       can: (...required: string[]) => {
         if (!admin) return false;
@@ -97,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       setAdmin,
     };
-  }, [admin, meQuery.isPending, signIn, signOut, setAdmin]);
+  }, [admin, error, refetch, meQuery.isPending, signIn, signOut, setAdmin]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

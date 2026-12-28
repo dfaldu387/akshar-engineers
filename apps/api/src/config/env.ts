@@ -20,8 +20,24 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   COOKIE_DOMAIN: z.string().optional().default(''),
+  /**
+   * Set to `loopback` when a web server on the same machine passes requests on to the API. Its X-Forwarded-For
+   * header is then believed; without this everybody appears to come from that machine.
+   */
+  TRUST_PROXY: z.enum(['false', 'loopback']).default('false'),
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_AVATAR_BYTES: z.coerce.number().int().min(10_000).max(10_000_000).default(2_097_152),
+  /** Largest file in the team chat. A web server in front of the API must allow this much too. */
+  MAX_CHAT_FILE_BYTES: z.coerce.number().int().min(10_000).max(100_000_000).default(26_214_400),
+  /**
+   * For huddles between different networks, comma separated: `stun:host:port` lets a browser find its own public
+   * address, `turn:host:port` passes sound and pictures on when two browsers cannot reach each other.
+   * Inside one office network neither is needed.
+   */
+  HUDDLE_STUN_URLS: z.string().default(''),
+  HUDDLE_TURN_URLS: z.string().default(''),
+  /** The `static-auth-secret` of the TURN server (coturn). */
+  HUDDLE_TURN_SECRET: z.string().default(''),
   APP_NAME: z.string().default('Akshar Engineers'),
 });
 

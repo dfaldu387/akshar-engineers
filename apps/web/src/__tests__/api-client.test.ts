@@ -58,6 +58,17 @@ describe('API client', () => {
     window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   });
 
+  it('does not end the session when the server is only too busy to renew it', async () => {
+    const expired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    fetchMock
+      .mockResolvedValueOnce(json(401, { success: false, error: { code: 'UNAUTHENTICATED', message: 'expired' } }))
+      .mockResolvedValueOnce(json(429, { success: false, error: { code: 'RATE_LIMITED', message: 'slow down' } }));
+    await expect(api.get('/profile')).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(expired).not.toHaveBeenCalled();
+    window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
+  });
+
   it('maps server error details into ApiError', async () => {
     fetchMock.mockResolvedValueOnce(
       json(400, {

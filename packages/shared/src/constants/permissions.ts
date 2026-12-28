@@ -5,6 +5,7 @@
  */
 export const PERMISSION_MODULES = [
   'dashboard',
+  'chat',
   'sales',
   'invoices',
   'purchase',
@@ -36,6 +37,7 @@ export interface PermissionDefinition {
 
 export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
   dashboard: 'Dashboard',
+  chat: 'Team Chat',
   sales: 'Sales',
   invoices: 'Tax Invoices',
   purchase: 'Purchase',
@@ -59,6 +61,38 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     category: PERMISSION_CATEGORIES.dashboard,
     label: 'View',
     description: 'View the dashboard and its statistics',
+  },
+  {
+    key: 'chat.view',
+    module: 'chat',
+    action: 'view',
+    category: PERMISSION_CATEGORIES.chat,
+    label: 'Use',
+    description: 'Read and send messages in public channels, direct messages and channels the user is in',
+  },
+  {
+    key: 'chat.create',
+    module: 'chat',
+    action: 'create',
+    category: PERMISSION_CATEGORIES.chat,
+    label: 'Create',
+    description: 'Create channels',
+  },
+  {
+    key: 'chat.edit',
+    module: 'chat',
+    action: 'edit',
+    category: PERMISSION_CATEGORIES.chat,
+    label: 'Manage',
+    description: 'Rename and archive channels and remove people from them, in channels the user can see',
+  },
+  {
+    key: 'chat.delete',
+    module: 'chat',
+    action: 'delete',
+    category: PERMISSION_CATEGORIES.chat,
+    label: 'Moderate',
+    description: 'Delete messages of other people, in channels the user can see',
   },
   {
     key: 'sales.view',

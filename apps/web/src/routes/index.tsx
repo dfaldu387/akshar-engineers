@@ -42,6 +42,11 @@ const MasterRoutes = lazy(() => import('../features/master/master-routes').then(
 /** Pages of the sales, purchase, production and reporting modules: path, permission, component. */
 const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType]> = [
   [
+    '/chat/:view?',
+    'chat.view',
+    lazy(() => import('../features/chat/chat-page').then((m) => ({ default: m.ChatPage }))),
+  ],
+  [
     '/sales-orders',
     'sales.view',
     lazy(() => import('../features/orders/orders-page').then((m) => ({ default: m.SalesOrdersPage }))),

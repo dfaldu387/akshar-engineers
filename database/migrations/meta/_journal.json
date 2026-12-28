@@ -43,6 +43,13 @@
       "when": 1798285327487,
       "tag": "0005_parts_and_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798441083451,
+      "tag": "0006_team_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,10 @@ export async function companyByEmail(email: string): Promise<Company | null> {
   return row ?? null;
 }
 
+export async function allCompanies(): Promise<Company[]> {
+  return selectCompany().orderBy(companies.createdAt);
+}
+
 export async function firstCompany(): Promise<Company> {
   const [row] = await selectCompany().where(eq(companies.schemaName, FIRST_COMPANY_SCHEMA)).limit(1);
   if (!row) throw new Error('The first company is missing. Run `npm run db:migrate`.');

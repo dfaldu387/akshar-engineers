@@ -55,6 +55,7 @@ export function UsersPage() {
   const roleOptions = useQuery({
     queryKey: ['roles', 'filter-options'],
     queryFn: async () => (await rolesService.list({ page: 1, pageSize: 100 })).data as RoleListItem[],
+    enabled: can('roles.view'),
   });
 
   const listParams: UserListParams = {
@@ -243,15 +244,17 @@ export function UsersPage() {
                 { label: 'Inactive', value: 'inactive' },
               ]}
             />
-            <FilterDropdown
-              label="Role"
-              value={roleId}
-              onChange={setRoleId}
-              options={[
-                { label: 'All roles', value: '' },
-                ...(roleOptions.data ?? []).map((r) => ({ label: r.name, value: r.id })),
-              ]}
-            />
+            {can('roles.view') ? (
+              <FilterDropdown
+                label="Role"
+                value={roleId}
+                onChange={setRoleId}
+                options={[
+                  { label: 'All roles', value: '' },
+                  ...(roleOptions.data ?? []).map((r) => ({ label: r.name, value: r.id })),
+                ]}
+              />
+            ) : null}
           </div>
         </div>
 

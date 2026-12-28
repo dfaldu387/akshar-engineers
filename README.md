@@ -22,11 +22,14 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 - **Tax invoices** – raised from dispatches that have not been billed, one customer and GST rate per invoice, with HSN codes and three marked copies for printing. Numbers continue in the style of the last invoice of the financial year. An invoice cannot be edited, only cancelled, which frees its dispatches. E-invoice (IRN) and e-way bill portals are not connected; the e-way bill number is typed in.
 - **Production floor** – daily production log (F/PRD/05) with target and efficiency, and a machine plan (F/PRD/01) that shows expected end times, clashes and jobs that will miss their delivery date.
 - **Reports** – order register (F/MKT/03), purchase register (F/PUR/02), tax invoice and material issue registers, production report and rejection register (F/QC/07), with Excel (CSV) export and printing. A report needs `reports.view` and the view permission of its own module.
+- **Team Chat** – public and private channels, direct and group messages, threads, mentions (`@name`, `@channel`, `@here`), reactions, files, pins, saved messages, reminders, scheduled messages, search, status and do-not-disturb. New messages arrive live. Private channels and direct messages are readable only by their members, whatever role others hold. A person needs `chat.view` to use it.
+- **Huddles** – voice, camera and screen sharing inside any chat conversation, for up to 8 people. A direct conversation rings the others; in a channel people join from the header. Sound and pictures go straight between the browsers, are not recorded and do not pass the API. Browsers only allow a microphone on `https://` addresses and on `localhost`.
 - **Dashboard** – live counts from PostgreSQL (users, roles, permissions, sign-ins by range), role distribution and status charts, recent activity.
 - **User management** – search, status and role filters, pagination, create/edit/deactivate/delete, role assignment with anti-escalation checks.
 - **RBAC** – roles, granular `module.action` permissions, permission matrix with preview before save, deny-by-default, Super Admin role locked, last-Super-Admin protection.
 - **Subscription & Billing** (a tab of the profile page, for those with `subscription.view`) – the company's plan, renewal date, users against the plan's limit, payment history with an invoice for each payment, and how to pay. There is no payment gateway: payments are recorded by the master admin.
 - **Master admin panel** (`/master`) – for the ERP provider, with its own accounts. Create companies, record payments (which move the end date and create the invoice), change a plan or date, stop or restore a company's access, and manage each company's owners.
+- **Development notice** – a strip on every page with the version. Change `APP_VERSION`, or set `UNDER_DEVELOPMENT` to `false` to hide it, in `packages/shared/src/constants/app.ts`. It is never printed on documents.
 - **Layout** – collapsible sidebar (state persisted), mobile drawer, breadcrumbs, notifications.
 
 The **Settings** page holds the company details and logo printed on documents (`settings.edit` to change them), and shows the running configuration and security policy. The home state is fixed, because it decides CGST/SGST or IGST.
@@ -138,15 +141,20 @@ API tests use a separate database. Set `DATABASE_URL` in `apps/api/.env.test` (f
 
 See `.env.example` for every variable. Key settings:
 
-| Variable                                              | Purpose                                                                          |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `JWT_ACCESS_SECRET`                                   | Signs access tokens. Required; the API refuses placeholder values in production. |
-| `WEB_ORIGIN`                                          | The only origin allowed by CORS (the web app).                                   |
-| `COOKIE_SECURE`                                       | Must be `true` in production (HTTPS). Enables HSTS.                              |
-| `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | Lockout policy.                                                                  |
-| `REFRESH_TOKEN_TTL_DAYS`                              | Idle session lifetime.                                                           |
-| `PASSWORD_RESET_TTL_MINUTES`                          | Reset link lifetime (single use).                                                |
-| `UPLOAD_DIR`, `MAX_AVATAR_BYTES`                      | Avatar storage.                                                                  |
+| Variable                                              | Purpose                                                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `JWT_ACCESS_SECRET`                                   | Signs access tokens. Required; the API refuses placeholder values in production.    |
+| `WEB_ORIGIN`                                          | The only origin allowed by CORS (the web app).                                      |
+| `COOKIE_SECURE`                                       | Must be `true` in production (HTTPS). Enables HSTS.                                 |
+| `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | Lockout policy.                                                                     |
+| `REFRESH_TOKEN_TTL_DAYS`                              | Idle session lifetime.                                                              |
+| `PASSWORD_RESET_TTL_MINUTES`                          | Reset link lifetime (single use).                                                   |
+| `UPLOAD_DIR`, `MAX_AVATAR_BYTES`                      | Avatar storage.                                                                     |
+| `MAX_CHAT_FILE_BYTES`                                 | Largest chat file, 25 MB by default. Kept in `<UPLOAD_DIR>-private`, not public.    |
+| `TRUST_PROXY`                                         | `loopback` when a web server on the same machine forwards requests to the API.      |
+| `HUDDLE_STUN_URLS`                                    | Lets huddles connect between different networks, e.g. `stun:turn.example.com:3478`. |
+| `HUDDLE_TURN_URLS`                                    | Passes huddles on when a firewall blocks a direct connection (coturn).              |
+| `HUDDLE_TURN_SECRET`                                  | `static-auth-secret` of that coturn server. Passwords made from it last 12 hours.   |
 
 ## Security notes
 
@@ -166,7 +174,13 @@ No SMTP transport is wired up yet. In development the reset link is printed to t
 2. Put the API and web build behind HTTPS, and keep the API on a private network if possible.
 3. Review and run `npm run db:migrate` against production **only with explicit approval**; seeding is idempotent.
 4. Create the Super Admin with the CLI. Store the password in a password manager.
-5. Configure email delivery (see above) before relying on password reset.
+5. When a web server such as nginx on the same machine forwards requests to the API:
+   - set `TRUST_PROXY=loopback` and have it send `X-Forwarded-For` (nginx: `$proxy_add_x_forwarded_for`), otherwise the login history and login limit see one address for everybody;
+   - allow request bodies as large as `MAX_CHAT_FILE_BYTES` (nginx: `client_max_body_size 26m`);
+   - do not buffer `/api/v1/chat/stream` and allow it to stay open (nginx: `proxy_buffering off; proxy_read_timeout 1h`).
+6. Run one API process. Live chat events are passed on in memory, so a second process would not see them.
+7. Back up `<UPLOAD_DIR>-private` with the database: it holds the files sent in the chat.
+8. Configure email delivery (see above) before relying on password reset.
 
 ## Project layout
 

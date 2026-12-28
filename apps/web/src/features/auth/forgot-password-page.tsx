@@ -55,7 +55,10 @@ export function ForgotPasswordPage() {
     <AuthLayout title="Reset your password" description="Enter the email you use for the admin panel.">
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError ? (
-          <div role="alert" className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-800 dark:text-red-300">
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-800 dark:text-red-300"
+          >
             {formError}
           </div>
         ) : null}

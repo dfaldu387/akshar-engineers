@@ -5,6 +5,7 @@ export interface Crumb {
 
 const LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
+  chat: 'Team Chat',
   customers: 'Customers',
   'sales-orders': 'Sales Orders',
   invoices: 'Tax Invoices',
@@ -47,6 +48,9 @@ const SECTION_PARENTS: Record<string, Crumb> = {
 export function buildCrumbs(pathname: string): Crumb[] {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0) return [{ label: 'Dashboard', to: '/dashboard' }];
+
+  // The chat shows the open conversation in its own header.
+  if (segments[0] === 'chat') return [{ label: LABELS.chat! }];
 
   const crumbs: Crumb[] = [];
   let path = '';
