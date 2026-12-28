@@ -219,12 +219,15 @@ const PRINT_COLUMNS: PrintColumn<ProductionLogEntry | null>[] = [
   { header: 'Operator', cell: (l) => l?.operatorName ?? '' },
   { header: 'Start', cell: (l) => l?.startTime ?? '' },
   { header: 'End', cell: (l) => l?.endTime ?? '' },
-  { header: 'Setting (min)', numeric: true, cell: (l) => l?.settingMin ?? '' },
-  { header: 'Downtime (min)', numeric: true, cell: (l) => l?.downtimeMin ?? '' },
+  { header: 'Setting', numeric: true, cell: (l) => l?.settingMin ?? '' },
+  { header: 'Downtime', numeric: true, cell: (l) => l?.downtimeMin ?? '' },
   { header: 'Made', numeric: true, cell: (l) => l?.actualQty ?? '' },
   { header: 'Rejected', numeric: true, cell: (l) => l?.rejectedQty ?? '' },
-  { header: 'Remark', cell: (l) => (l ? [l.downtimeReason, l.remark].filter(Boolean).join('. ') : '') },
-  { header: 'Sign', cell: () => '' },
+  {
+    header: 'Remark',
+    cell: (l) => (l ? [l.downtimeReason, l.remark].filter(Boolean).join('. ') : <span className="inline-block w-28" />),
+  },
+  { header: 'Sign', cell: () => <span className="inline-block w-16" /> },
 ];
 
 /** The card that goes to the machine, with empty rows to fill in by hand. */
@@ -247,7 +250,10 @@ function JobCardPrint({ card: c }: { card: JobCardDetail }) {
     ['Quantity', `${formatNumber(c.qty)} of ${formatNumber(c.jobQty)} pcs`],
     ['Cycle Time', `${c.cycleTimeSec} sec (about ${expectedTime(c)} in all)`],
   ];
-  const rows = [...[...c.logs].reverse(), ...Array<null>(Math.max(2, 12 - c.logs.length)).fill(null)];
+  const rows = [
+    ...[...c.logs].sort((a, b) => `${a.logDate}${a.startTime}`.localeCompare(`${b.logDate}${b.startTime}`)),
+    ...Array<null>(Math.max(2, 12 - c.logs.length)).fill(null),
+  ];
   return (
     <PrintDocument title={c.status === 'cancelled' ? 'Job Card (Cancelled)' : 'Job Card'} signature={false}>
       <dl className="mb-2 grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-1 border border-black p-2 text-[11px]">
