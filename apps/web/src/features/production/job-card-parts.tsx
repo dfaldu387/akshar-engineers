@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { JobCardListItem, JobCardStatus } from '@akshar/shared';
+import { JOB_CARD_STATUSES, type JobCardListItem, type JobCardStatus } from '@akshar/shared';
 import type { Column } from '../../components/common/data-table';
 import { Badge, type BadgeProps } from '../../components/ui/badge';
 import { formatDay, formatNumber } from '../../lib/format';
@@ -38,6 +38,7 @@ export function JobCardProgress({ card }: { card: Pick<JobCardListItem, 'madeQty
 export const JOB_CARD_COLUMNS: Column<JobCardListItem>[] = [
   {
     key: 'no',
+    sort: (c) => c.cardNo,
     header: 'Job card',
     className: 'whitespace-nowrap',
     cell: (c) => (
@@ -55,6 +56,7 @@ export const JOB_CARD_COLUMNS: Column<JobCardListItem>[] = [
   },
   {
     key: 'job',
+    sort: (c) => c.woNo,
     header: 'Work order',
     cell: (c) => (
       <>
@@ -67,6 +69,7 @@ export const JOB_CARD_COLUMNS: Column<JobCardListItem>[] = [
   },
   {
     key: 'operation',
+    sort: (c) => c.stageName,
     header: 'Operation',
     className: 'whitespace-nowrap',
     cell: (c) => (
@@ -76,11 +79,24 @@ export const JOB_CARD_COLUMNS: Column<JobCardListItem>[] = [
       </>
     ),
   },
-  { key: 'machine', header: 'Machine', className: 'whitespace-nowrap font-medium', cell: (c) => c.machineCode },
-  { key: 'operator', header: 'Operator', hideBelow: 'md', cell: (c) => c.operatorName ?? '—' },
-  { key: 'made', header: 'Made', cell: (c) => <JobCardProgress card={c} /> },
+  {
+    key: 'machine',
+    sort: (c) => c.machineCode,
+    header: 'Machine',
+    className: 'whitespace-nowrap font-medium',
+    cell: (c) => c.machineCode,
+  },
+  {
+    key: 'operator',
+    sort: (c) => c.operatorName,
+    header: 'Operator',
+    hideBelow: 'md',
+    cell: (c) => c.operatorName ?? '—',
+  },
+  { key: 'made', sort: (c) => c.madeQty, header: 'Made', cell: (c) => <JobCardProgress card={c} /> },
   {
     key: 'rejected',
+    sort: (c) => c.rejectedQty,
     header: 'Rejected',
     className: 'text-right tabular-nums',
     hideBelow: 'md',
@@ -88,5 +104,10 @@ export const JOB_CARD_COLUMNS: Column<JobCardListItem>[] = [
       <span className={c.rejectedQty ? 'font-semibold text-destructive' : undefined}>{c.rejectedQty || '—'}</span>
     ),
   },
-  { key: 'status', header: 'Status', cell: (c) => <JobCardBadge status={c.status} /> },
+  {
+    key: 'status',
+    sort: (c) => JOB_CARD_STATUSES.indexOf(c.status),
+    header: 'Status',
+    cell: (c) => <JobCardBadge status={c.status} />,
+  },
 ];

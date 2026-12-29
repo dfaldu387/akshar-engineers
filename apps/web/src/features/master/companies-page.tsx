@@ -27,6 +27,7 @@ export function CompanyStatus({ company }: { company: CompanyListItem }) {
 const COLUMNS: Column<CompanyListItem>[] = [
   {
     key: 'name',
+    sort: (c) => c.name,
     header: 'Company',
     cell: (c) => (
       <Link to={`/master/companies/${c.id}`} className="font-semibold text-primary hover:underline">
@@ -34,27 +35,35 @@ const COLUMNS: Column<CompanyListItem>[] = [
       </Link>
     ),
   },
-  { key: 'plan', header: 'Plan', cell: (c) => c.planName ?? '—' },
-  { key: 'status', header: 'Status', cell: (c) => <CompanyStatus company={c} /> },
+  { key: 'plan', sort: (c) => c.planName, header: 'Plan', cell: (c) => c.planName ?? '—' },
+  {
+    key: 'status',
+    sort: (c) => (c.status === 'active' ? c.subscription.status : c.status),
+    header: 'Status',
+    cell: (c) => <CompanyStatus company={c} />,
+  },
   {
     key: 'until',
+    sort: (c) => c.subscription.endsOn,
     header: 'Valid until',
     className: 'whitespace-nowrap',
     cell: (c) => formatDay(c.subscription.endsOn),
   },
   {
     key: 'left',
+    sort: (c) => c.subscription.daysLeft,
     header: 'Days left',
     className: 'text-right tabular-nums',
     cell: (c) => c.subscription.daysLeft ?? '—',
   },
   {
     key: 'users',
+    sort: (c) => c.activeUsers,
     header: 'Active users',
     className: 'text-right tabular-nums',
     cell: (c) => (c.maxUsers === null ? c.activeUsers : `${c.activeUsers} / ${c.maxUsers}`),
   },
-  { key: 'created', header: 'Since', hideBelow: 'md', cell: (c) => formatDate(c.createdAt) },
+  { key: 'created', sort: (c) => c.createdAt, header: 'Since', hideBelow: 'md', cell: (c) => formatDate(c.createdAt) },
 ];
 
 export function CompaniesPage() {

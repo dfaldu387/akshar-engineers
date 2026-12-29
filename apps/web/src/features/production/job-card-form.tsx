@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +8,10 @@ import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { formatNumber, shopToday } from '../../lib/format';
 import { productionService } from '../../services/erp.service';
-import { PROCESS_LABELS, PRODUCTION_OPTIONS } from './production-log-page';
+import { PRODUCTION_OPTIONS } from './production-log-page';
+import { MachineForm } from './machine-form';
+import { machineField, workOrderField } from './production-fields';
+import { usePermission } from '../../hooks/use-auth';
 
 const BLANK = {
   stageId: '',
@@ -65,6 +68,8 @@ function JobCardFields({
   card?: JobCardDetail;
   fixedJob: boolean;
 }) {
+  const canAddMachine = usePermission('production.edit');
+  const [addingMachine, setAddingMachine] = useState(false);
   const options = useQuery(PRODUCTION_OPTIONS);
   const text = (name: string) => String(form.watch(name) ?? '').trim();
   const woNo = useDebouncedValue(text('woNo'), 300).toUpperCase();
@@ -102,16 +107,11 @@ function JobCardFields({
           ...(fixedJob
             ? []
             : [
-                {
-                  name: 'woNo',
-                  label: 'Work order',
-                  required: true,
-                  wide: true,
-                  suggestions: options.data?.workOrders.map((w) => ({
-                    value: w.woNo,
-                    label: `${w.partName}, ${w.metal}`,
-                  })),
-                },
+                workOrderField(
+                  options.data?.workOrders.filter((w) => w.hasMachineWork),
+                  '',
+                  'No work order has a machine operation left',
+                ),
               ]),
           {
             name: 'stageId',
@@ -119,18 +119,11 @@ function JobCardFields({
             type: 'select',
             required: true,
             wide: true,
-            placeholder: j ? (j.stages.length ? 'Choose' : 'No machine operation left') : 'Enter the work order first',
+            placeholder: j ? (j.stages.length ? 'Choose' : 'No machine operation left') : 'Choose the work order first',
             options: j?.stages.map((s) => ({ value: s.id, label: s.name })) ?? [],
           },
         ] as FieldDef[])),
-    {
-      name: 'machineId',
-      label: 'Machine',
-      type: 'select',
-      required: true,
-      placeholder: 'Choose',
-      options: machines.map((m) => ({ value: m.id, label: `${m.code} · ${PROCESS_LABELS[m.process]}` })),
-    },
+    machineField(machines, canAddMachine ? () => setAddingMachine(true) : undefined),
     {
       name: 'operatorName',
       label: 'Operator',
@@ -145,6 +138,12 @@ function JobCardFields({
   return (
     <div className="space-y-3">
       <FieldGrid fields={fields} form={form} />
+      {addingMachine ? (
+        <MachineForm
+          onSaved={(m) => form.setValue('machineId', m.id, { shouldDirty: true, shouldValidate: true })}
+          onClose={() => setAddingMachine(false)}
+        />
+      ) : null}
       {!card && woNo && (j || job.isError) ? (
         <p role="status" className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm">
           {j ? (

@@ -366,6 +366,7 @@ export const parties = pgTable(
     email: varchar('email', { length: 254 }),
     gstin: varchar('gstin', { length: 15 }),
     stateCode: varchar('state_code', { length: 2 }).notNull(),
+    city: varchar('city', { length: 100 }),
     address: text('address'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
@@ -420,6 +421,7 @@ export const salesOrders = pgTable(
     poNo: varchar('po_no', { length: 60 }),
     poDate: date('po_date'),
     deliveryTerms: varchar('delivery_terms', { length: 200 }),
+    paymentTerms: varchar('payment_terms', { length: 120 }),
     gstRate: money('gst_rate').notNull(),
     /** Copied from the customer so a later change of address does not alter the tax on old orders. */
     stateCode: varchar('state_code', { length: 2 }).notNull(),

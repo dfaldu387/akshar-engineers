@@ -43,6 +43,7 @@ export function InvoicePage() {
   const columns: Column<Line>[] = [
     {
       key: 'part',
+      sort: (l) => l.partName,
       header: 'Part',
       cell: (l) => (
         <div className="min-w-44">
@@ -53,6 +54,7 @@ export function InvoicePage() {
     },
     {
       key: 'order',
+      sort: (l) => l.orderNo,
       header: 'Order',
       className: 'whitespace-nowrap',
       cell: (l) =>
@@ -64,11 +66,29 @@ export function InvoicePage() {
           l.orderNo
         ),
     },
-    { key: 'po', header: 'Customer PO', cell: (l) => l.poNo ?? '—' },
-    { key: 'hsn', header: 'HSN', className: 'tabular-nums', cell: (l) => l.hsnCode },
-    { key: 'qty', header: 'Qty', className: 'text-right tabular-nums', cell: (l) => formatNumber(l.qty) },
-    { key: 'rate', header: 'Rate', className: 'text-right tabular-nums', cell: (l) => formatMoney(l.rate) },
-    { key: 'amount', header: 'Amount', className: 'text-right tabular-nums', cell: (l) => formatMoney(l.qty * l.rate) },
+    { key: 'po', sort: (l) => l.poNo, header: 'Customer PO', cell: (l) => l.poNo ?? '—' },
+    { key: 'hsn', sort: (l) => l.hsnCode, header: 'HSN', className: 'tabular-nums', cell: (l) => l.hsnCode },
+    {
+      key: 'qty',
+      sort: (l) => l.qty,
+      header: 'Qty',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatNumber(l.qty),
+    },
+    {
+      key: 'rate',
+      sort: (l) => l.rate,
+      header: 'Rate',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatMoney(l.rate),
+    },
+    {
+      key: 'amount',
+      sort: (l) => l.qty * l.rate,
+      header: 'Amount',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatMoney(l.qty * l.rate),
+    },
   ];
   return (
     <div className="space-y-3">

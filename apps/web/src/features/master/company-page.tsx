@@ -61,6 +61,7 @@ export function CompanyPage() {
   const ownerColumns: Column<CompanyOwner>[] = [
     {
       key: 'name',
+      sort: (o) => o.fullName,
       header: 'Owner',
       cell: (o) => (
         <>
@@ -69,8 +70,14 @@ export function CompanyPage() {
         </>
       ),
     },
-    { key: 'status', header: 'Sign-in', cell: (o) => <StatusBadge status={o.status} /> },
-    { key: 'last', header: 'Last sign-in', hideBelow: 'md', cell: (o) => formatDateTime(o.lastLoginAt) },
+    { key: 'status', sort: (o) => o.status, header: 'Sign-in', cell: (o) => <StatusBadge status={o.status} /> },
+    {
+      key: 'last',
+      sort: (o) => o.lastLoginAt,
+      header: 'Last sign-in',
+      hideBelow: 'md',
+      cell: (o) => formatDateTime(o.lastLoginAt),
+    },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -97,12 +104,14 @@ export function CompanyPage() {
   const recordColumns: Column<MasterRecord>[] = [
     {
       key: 'date',
+      sort: (r) => r.paidOn ?? r.createdAt,
       header: 'Date',
       className: 'whitespace-nowrap',
       cell: (r) => (r.paidOn ? formatDay(r.paidOn) : formatDateTime(r.createdAt)),
     },
     {
       key: 'what',
+      sort: (r) => r.kind,
       header: 'Entry',
       cell: (r) => (
         <>
@@ -123,16 +132,24 @@ export function CompanyPage() {
         </>
       ),
     },
-    { key: 'plan', header: 'Plan', cell: (r) => r.planName ?? '—' },
-    { key: 'until', header: 'Valid until', className: 'whitespace-nowrap', cell: (r) => formatDay(r.periodTo) },
+    { key: 'plan', sort: (r) => r.planName, header: 'Plan', cell: (r) => r.planName ?? '—' },
+    {
+      key: 'until',
+      sort: (r) => r.periodTo,
+      header: 'Valid until',
+      className: 'whitespace-nowrap',
+      cell: (r) => formatDay(r.periodTo),
+    },
     {
       key: 'amount',
+      sort: (r) => r.amount,
       header: 'Amount (₹)',
       className: 'text-right tabular-nums',
       cell: (r) => (r.amount === null ? '—' : formatMoney(r.amount)),
     },
     {
       key: 'invoice',
+      sort: (r) => r.invoice?.invoiceNo,
       header: 'Invoice',
       cell: (r) =>
         r.invoice ? (
@@ -150,7 +167,7 @@ export function CompanyPage() {
           '—'
         ),
     },
-    { key: 'by', header: 'Entered by', hideBelow: 'lg', cell: (r) => r.createdBy ?? '—' },
+    { key: 'by', sort: (r) => r.createdBy, header: 'Entered by', hideBelow: 'lg', cell: (r) => r.createdBy ?? '—' },
     {
       key: 'cancel',
       header: <span className="sr-only">Actions</span>,

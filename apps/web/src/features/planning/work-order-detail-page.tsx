@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, PackageMinus, PackagePlus, Pause, Pencil, Play, RotateCcw } from 'lucide-react';
+import { Ban, Check, PackageMinus, PackagePlus, Pause, Pencil, Play, Printer, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   HOLD_REASONS,
@@ -23,6 +23,7 @@ import { PLANNING_KEY, planningService } from '../../services/planning.service';
 import { WorkOrderJobCards } from '../production/work-order-job-cards';
 import { MaterialIssueForm } from '../stock/material-issue-form';
 import { StateBadge, plural, whereabouts } from './planning-parts';
+import { RouteCardPrint } from './route-card-print';
 import { StageActionDialog, type FormAction } from './stage-action-dialog';
 import { WorkOrderFormDialog } from './work-order-form-dialog';
 
@@ -118,7 +119,11 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
             </PermissionGuard>
           </>
         ) : null}
+        <Button variant="outline" onClick={() => window.print()}>
+          <Printer aria-hidden="true" /> Print route card
+        </Button>
       </div>
+      <RouteCardPrint wo={wo} />
 
       {material ? <MaterialIssueForm kind={material} woNo={wo.woNo} onClose={() => setMaterial(null)} /> : null}
       {current && wo.current ? (

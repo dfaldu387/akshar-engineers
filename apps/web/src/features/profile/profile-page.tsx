@@ -28,6 +28,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { useTable } from '../../hooks/use-table';
 import { useAuth } from '../../hooks/use-auth';
 import { ME_QUERY_KEY } from '../../contexts/auth-context';
 import { ApiError, applyFieldIssues } from '../../lib/api';
@@ -565,21 +566,23 @@ function ActivityCard({ profile }: { profile: AdminProfile }) {
 }
 
 function LoginHistoryCard() {
-  const [page, setPage] = useState(1);
+  const table = useTable([], 5);
   const history = useQuery({
-    queryKey: ['profile', 'login-history', page],
-    queryFn: () => profileService.loginHistory(page, 5),
+    queryKey: ['profile', 'login-history', table.params],
+    queryFn: () => profileService.loginHistory(table.params),
     placeholderData: keepPreviousData,
   });
   const columns: Column<LoginHistoryItem>[] = [
     {
       key: 'when',
+      sort: true,
       header: 'When',
       cell: (r) => formatRelative(r.createdAt),
       className: 'whitespace-nowrap text-muted-foreground',
     },
     {
       key: 'result',
+      sort: true,
       header: 'Result',
       cell: (r) =>
         r.success ? (
@@ -588,7 +591,14 @@ function LoginHistoryCard() {
           <Badge tone="danger">{labelFailure(r.failureReason)}</Badge>
         ),
     },
-    { key: 'ip', header: 'IP', hideBelow: 'lg', className: 'text-muted-foreground', cell: (r) => r.ipAddress ?? '—' },
+    {
+      key: 'ip',
+      sort: true,
+      header: 'IP',
+      hideBelow: 'lg',
+      className: 'text-muted-foreground',
+      cell: (r) => r.ipAddress ?? '—',
+    },
   ];
   return (
     <Card>
@@ -604,12 +614,13 @@ function LoginHistoryCard() {
             caption="Recent sign-ins"
             rows={history.data?.data ?? []}
             isLoading={history.isPending}
+            sorting={table.sorting}
             rowKey={(r) => r.id}
             columns={columns}
             emptyState={<EmptyState title="No sign-ins recorded yet" />}
           />
         )}
-        {history.data?.meta ? <Pagination meta={history.data.meta} onPageChange={setPage} /> : null}
+        {history.data?.meta ? <Pagination meta={history.data.meta} {...table.paging} /> : null}
       </CardContent>
     </Card>
   );

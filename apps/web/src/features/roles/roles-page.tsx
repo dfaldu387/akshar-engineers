@@ -22,13 +22,13 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { ApiError } from '../../lib/api';
 import { TONE_CLASSES, roleTone } from '../../lib/tones';
 import { cn } from '../../lib/utils';
 import { rolesService, type RoleListItem } from '../../services/roles.service';
 import { RoleFormDialog } from './role-form-dialog';
 
-const PAGE_SIZE = 9;
 export const ROLES_QUERY_KEY = ['roles'] as const;
 
 export function RolesPage() {
@@ -37,7 +37,6 @@ export function RolesPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [isActive, setIsActive] = useState<'' | 'true' | 'false'>('');
-  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RoleListItem | null>(null);
   const [deleting, setDeleting] = useState<RoleListItem | null>(null);
@@ -53,9 +52,9 @@ export function RolesPage() {
     }
   }, [params, setParams, can]);
 
-  useEffect(() => setPage(1), [debouncedSearch, isActive]);
+  const table = useTable([debouncedSearch, isActive], 9);
 
-  const listParams = { page, pageSize: PAGE_SIZE, search: debouncedSearch, isActive };
+  const listParams = { ...table.params, search: debouncedSearch, isActive };
   const roles = useQuery({
     queryKey: [...ROLES_QUERY_KEY, 'list', listParams],
     queryFn: () => rolesService.list(listParams),
@@ -146,7 +145,7 @@ export function RolesPage() {
         </div>
       )}
 
-      {roles.data?.meta ? <Pagination meta={roles.data.meta} onPageChange={setPage} /> : null}
+      {roles.data?.meta ? <Pagination meta={roles.data.meta} {...table.paging} /> : null}
 
       {formOpen ? (
         <RoleFormDialog

@@ -21,8 +21,8 @@ export const profileService = {
   sessions: () => api.get<SessionItem[]>('/profile/sessions'),
   revokeSession: (id: string) => api.delete<{ revoked: true }>(`/profile/sessions/${id}`),
   logoutOthers: () => api.post<{ revoked: number }>('/profile/sessions/logout-others'),
-  loginHistory: (page: number, pageSize = 5) =>
-    api.get<LoginHistoryItem[]>('/profile/login-history', { page, pageSize }) as Promise<{
+  loginHistory: (params: { page: number; pageSize: number; sortBy?: string; sortDir?: 'asc' | 'desc' }) =>
+    api.get<LoginHistoryItem[]>('/profile/login-history', params) as Promise<{
       data: LoginHistoryItem[];
       meta: PaginationMeta;
     }>,

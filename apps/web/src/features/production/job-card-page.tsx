@@ -19,25 +19,52 @@ import { JobCardBadge, JobCardProgress } from './job-card-parts';
 import { Efficiency, LogDialog, PRODUCTION_OPTIONS } from './production-log-page';
 
 const LOG_COLUMNS: Column<ProductionLogEntry>[] = [
-  { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (l) => formatDay(l.logDate) },
-  { key: 'machine', header: 'Machine', className: 'font-medium', cell: (l) => l.machineCode },
-  { key: 'operator', header: 'Operator', cell: (l) => l.operatorName },
+  {
+    key: 'date',
+    sort: (l) => l.logDate,
+    header: 'Date',
+    className: 'whitespace-nowrap tabular-nums',
+    cell: (l) => formatDay(l.logDate),
+  },
+  {
+    key: 'machine',
+    sort: (l) => l.machineCode,
+    header: 'Machine',
+    className: 'font-medium',
+    cell: (l) => l.machineCode,
+  },
+  { key: 'operator', sort: (l) => l.operatorName, header: 'Operator', cell: (l) => l.operatorName },
   {
     key: 'time',
+    sort: (l) => l.startTime,
     header: 'Time',
     className: 'whitespace-nowrap tabular-nums',
     cell: (l) => `${l.startTime}–${l.endTime}`,
   },
-  { key: 'target', header: 'Target', className: 'text-right tabular-nums', cell: (l) => formatNumber(l.targetQty) },
+  {
+    key: 'target',
+    sort: (l) => l.targetQty,
+    header: 'Target',
+    className: 'text-right tabular-nums',
+    cell: (l) => formatNumber(l.targetQty),
+  },
   {
     key: 'actual',
+    sort: (l) => l.actualQty,
     header: 'Made',
     className: 'text-right font-semibold tabular-nums',
     cell: (l) => formatNumber(l.actualQty),
   },
-  { key: 'rejected', header: 'Rejected', className: 'text-right tabular-nums', cell: (l) => l.rejectedQty },
+  {
+    key: 'rejected',
+    sort: (l) => l.rejectedQty,
+    header: 'Rejected',
+    className: 'text-right tabular-nums',
+    cell: (l) => l.rejectedQty,
+  },
   {
     key: 'eff',
+    sort: (l) => l.efficiency,
     header: 'Efficiency',
     className: 'text-right tabular-nums',
     cell: (l) => <Efficiency value={l.efficiency} />,

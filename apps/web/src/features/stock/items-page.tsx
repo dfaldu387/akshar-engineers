@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Select } from '../../components/ui/input';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { itemService } from '../../services/erp.service';
 
 const TYPES = ITEM_TYPES.map((value) => ({ value, label: ITEM_TYPE_LABELS[value] }));
@@ -65,11 +66,10 @@ export function ItemsPage() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced, type, includeInactive]);
-  const params = { page, pageSize: 25, search: debounced, type: type || undefined, includeInactive };
+  const table = useTable([debounced, type, includeInactive]);
+  const params = { ...table.params, search: debounced, type: type || undefined, includeInactive };
   const list = useQuery({
     queryKey: ['items', params],
     queryFn: () => itemService.list(params),
@@ -78,6 +78,7 @@ export function ItemsPage() {
   const columns: Column<Item>[] = [
     {
       key: 'name',
+      sort: true,
       header: 'Name',
       cell: (i) => (
         <span className="font-medium">
@@ -85,18 +86,26 @@ export function ItemsPage() {
         </span>
       ),
     },
-    { key: 'metal', header: 'Metal', className: 'whitespace-nowrap', cell: (i) => i.metal },
-    { key: 'size', header: 'RM size', className: 'whitespace-nowrap', hideBelow: 'md', cell: (i) => i.size ?? '—' },
-    { key: 'type', header: 'Type', className: 'whitespace-nowrap', cell: (i) => ITEM_TYPE_LABELS[i.type] },
-    { key: 'code', header: 'Code', hideBelow: 'md', cell: (i) => i.code ?? '—' },
+    { key: 'metal', sort: true, header: 'Metal', className: 'whitespace-nowrap', cell: (i) => i.metal },
+    {
+      key: 'size',
+      sort: true,
+      header: 'RM size',
+      className: 'whitespace-nowrap',
+      hideBelow: 'md',
+      cell: (i) => i.size ?? '—',
+    },
+    { key: 'type', sort: true, header: 'Type', className: 'whitespace-nowrap', cell: (i) => ITEM_TYPE_LABELS[i.type] },
+    { key: 'code', sort: true, header: 'Code', hideBelow: 'md', cell: (i) => i.code ?? '—' },
     {
       key: 'weight',
+      sort: true,
       header: 'Raw wt. (kg/pc)',
       className: 'text-right tabular-nums',
       hideBelow: 'lg',
       cell: (i) => i.rawWeight?.toFixed(3) ?? '—',
     },
-    { key: 'drawing', header: 'Drawing No.', hideBelow: 'lg', cell: (i) => i.drawingNo ?? '—' },
+    { key: 'drawing', sort: true, header: 'Drawing No.', hideBelow: 'lg', cell: (i) => i.drawingNo ?? '—' },
     {
       key: 'edit',
       header: <span className="sr-only">Actions</span>,
@@ -160,10 +169,11 @@ export function ItemsPage() {
             rows={list.data?.data ?? []}
             rowKey={(i) => i.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             emptyState={<EmptyState title={debounced || type ? 'Nothing matches' : 'No parts or materials yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {editing ? <ItemForm item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </div>

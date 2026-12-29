@@ -6,11 +6,11 @@ import { toast } from 'sonner';
 import { materialIssueSchema, type MaterialIssueInput, type StockLot } from '@akshar/shared';
 import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/record-dialog';
 import { SearchInput } from '../../components/common/search-input';
-import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { formatNumber, shopToday } from '../../lib/format';
-import { productionService, stockService } from '../../services/erp.service';
+import { stockService } from '../../services/erp.service';
 import { LineItems, type LineColumn } from '../orders/line-items';
+import { workOrderField } from '../production/production-fields';
 
 type Kind = 'issue' | 'return';
 const blankLine = () => ({ lotId: '', qtyKg: '', qtyNos: '' });
@@ -58,7 +58,6 @@ export function MaterialIssueForm({ kind, woNo = '', onClose }: { kind: Kind; wo
 }
 
 function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues>; kind: Kind; fixedJob: boolean }) {
-  const { can } = useAuth();
   const issuing = kind === 'issue';
   const woNo = useDebouncedValue(String(form.watch('woNo') ?? '').trim(), 300).toUpperCase();
   const job = useQuery({
@@ -68,9 +67,9 @@ function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues
     retry: false,
   });
   const options = useQuery({
-    queryKey: ['production', 'options'],
-    queryFn: productionService.options,
-    enabled: !fixedJob && can('production.view'),
+    queryKey: ['material-issues', 'jobs', kind],
+    queryFn: () => stockService.jobs(kind),
+    enabled: !fixedJob,
   });
 
   // The list starts with the job's own metal; the search box widens it.
@@ -100,10 +99,12 @@ function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues
 
   const fields: FieldDef[] = [
     {
-      name: 'woNo',
-      label: 'Work order',
-      required: true,
-      suggestions: options.data?.workOrders.map((w) => ({ value: w.woNo, label: `${w.partName}, ${w.metal}` })),
+      ...workOrderField(
+        options.data,
+        fixedJob ? woNo : '',
+        issuing ? 'No open work order' : 'No work order has material to return',
+      ),
+      ...(fixedJob ? { placeholder: undefined } : {}),
     },
     { name: 'issuedOn', label: issuing ? 'Issue date' : 'Return date', type: 'date', required: true },
     { name: 'issuedTo', label: issuing ? 'Issued to' : 'Returned by' },

@@ -2,24 +2,16 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PackageCheck } from 'lucide-react';
-import {
-  GST_STATES,
-  ORDER_MODES,
-  RATE_BASES,
-  lineAmount,
-  rupeesInWords,
-  type PurchaseOrderDetail,
-  type PurchaseOrderLine,
-} from '@akshar/shared';
+import { ORDER_MODES, RATE_BASES, lineAmount, type PurchaseOrderDetail, type PurchaseOrderLine } from '@akshar/shared';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { PermissionGuard } from '../../components/common/permission-guard';
-import { PrintDocument, PrintHeading, PrintTable, PrintTotals } from '../../components/common/print-document';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { purchaseService } from '../../services/erp.service';
 import { TotalsList } from '../orders/line-items';
 import { InfoGrid, OrderHeader, Section } from '../orders/order-parts';
+import { PurchaseOrderPrint } from '../orders/order-prints';
 import { GoodsReceiptForm } from './goods-receipt-form';
 import { PurchaseOrderForm } from './purchase-order-form';
 
@@ -37,6 +29,7 @@ const quantity = (nos: number | null, kg: number | null) =>
 const COLUMNS: Column<PurchaseOrderLine>[] = [
   {
     key: 'item',
+    sort: (l) => l.description,
     header: 'Item',
     cell: (l) => (
       <div className="min-w-44">
@@ -45,22 +38,31 @@ const COLUMNS: Column<PurchaseOrderLine>[] = [
       </div>
     ),
   },
-  { key: 'wo', header: 'For WO', cell: (l) => l.woNo ?? '—' },
+  { key: 'wo', sort: (l) => l.woNo, header: 'For WO', cell: (l) => l.woNo ?? '—' },
   {
     key: 'delivery',
+    sort: (l) => l.deliveryDate,
     header: 'Delivery',
     className: 'whitespace-nowrap tabular-nums',
     cell: (l) => formatDay(l.deliveryDate),
   },
-  { key: 'ordered', header: 'Ordered', className: 'text-right tabular-nums', cell: (l) => quantity(l.qtyNos, l.qtyKg) },
+  {
+    key: 'ordered',
+    sort: (l) => l.qtyKg ?? l.qtyNos,
+    header: 'Ordered',
+    className: 'text-right tabular-nums',
+    cell: (l) => quantity(l.qtyNos, l.qtyKg),
+  },
   {
     key: 'received',
+    sort: (l) => l.receivedKg || l.receivedNos,
     header: 'Received',
     className: 'text-right tabular-nums',
     cell: (l) => quantity(l.receivedNos, l.receivedKg),
   },
   {
     key: 'balance',
+    sort: (l) => (l.rateBasis === 'kg' ? (l.qtyKg ?? 0) - l.receivedKg : (l.qtyNos ?? 0) - l.receivedNos),
     header: 'Balance',
     className: 'text-right font-semibold tabular-nums',
     cell: (l) =>
@@ -70,17 +72,23 @@ const COLUMNS: Column<PurchaseOrderLine>[] = [
   },
   {
     key: 'rate',
+    sort: (l) => l.rate,
     header: 'Rate',
     className: 'whitespace-nowrap text-right tabular-nums',
     cell: (l) => `${formatMoney(l.rate)} ${RATE_BASES[l.rateBasis]}`,
   },
-  { key: 'amount', header: 'Amount', className: 'text-right tabular-nums', cell: (l) => formatMoney(lineAmount(l)) },
+  {
+    key: 'amount',
+    sort: (l) => lineAmount(l),
+    header: 'Amount',
+    className: 'text-right tabular-nums',
+    cell: (l) => formatMoney(lineAmount(l)),
+  },
 ];
 
 function PurchaseOrder({ order }: { order: PurchaseOrderDetail }) {
   const [editing, setEditing] = useState(false);
   const [receiving, setReceiving] = useState(false);
-  const sum = (key: 'qtyNos' | 'qtyKg') => formatNumber(order.lines.reduce((n, l) => n + (l[key] ?? 0), 0));
   return (
     <div className="space-y-3">
       <OrderHeader
@@ -139,51 +147,7 @@ function PurchaseOrder({ order }: { order: PurchaseOrderDetail }) {
       {editing ? <PurchaseOrderForm order={order} onClose={() => setEditing(false)} /> : null}
       {receiving ? <GoodsReceiptForm supplierId={order.supplier.id} onClose={() => setReceiving(false)} /> : null}
 
-      <PrintDocument title="Purchase Order" formNo="F/PUR/01(00/01.01.16)">
-        <PrintHeading
-          party={order.supplier}
-          details={[
-            ['Order No.', order.poNo],
-            ['Date', formatDay(order.orderDate)],
-            ['Your Reference', order.reference],
-            ['Prepared By', order.createdBy],
-            ['HSN Code', order.hsnCode],
-            ['Place of Supply', `${order.stateCode}-${GST_STATES[order.stateCode]}`],
-          ]}
-        />
-        <PrintTable
-          rows={order.lines}
-          columns={[
-            { header: 'Sr', cell: (_l, i) => i + 1 },
-            {
-              header: 'Description',
-              cell: (l) => (
-                <>
-                  {[l.itemCode, l.description].filter(Boolean).join('-')} ~ {l.metal}
-                  {l.size ? <div>{l.size}</div> : null}
-                  {l.woNo ? <div>{l.woNo}</div> : null}
-                </>
-              ),
-            },
-            { header: 'Delivery', cell: (l) => l.deliveryDate && formatDay(l.deliveryDate) },
-            { header: 'Qty (Nos)', numeric: true, cell: (l) => l.qtyNos && formatNumber(l.qtyNos) },
-            { header: 'Qty (Kgs)', numeric: true, cell: (l) => l.qtyKg?.toFixed(3) },
-            { header: 'Rate', numeric: true, cell: (l) => `${formatMoney(l.rate)} ${RATE_BASES[l.rateBasis]}` },
-            { header: 'Amount', numeric: true, cell: (l) => formatMoney(lineAmount(l)) },
-          ]}
-          footer={['', 'Total', '', sum('qtyNos'), sum('qtyKg'), '', formatMoney(order.totals.subTotal)]}
-        />
-        <PrintTotals
-          words={rupeesInWords(order.totals.grandTotal)}
-          totals={<TotalsList totals={order.totals} gstRate={order.gstRate} />}
-          notes={[
-            ['Transport', order.transport],
-            ['Payment Terms', order.paymentTerms],
-            ['Delivery Period', order.deliveryPeriod],
-            ['Terms & Conditions', order.terms && `\n${order.terms}`],
-          ]}
-        />
-      </PrintDocument>
+      <PurchaseOrderPrint order={order} />
     </div>
   );
 }

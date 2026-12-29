@@ -287,17 +287,20 @@ export function DashboardPage() {
                   [
                     {
                       key: 'what',
+                      sort: (r) => activitySummary(r.action, r.metadata),
                       header: 'Activity',
                       cell: (r) => <span className="font-medium">{activitySummary(r.action, r.metadata)}</span>,
                     },
                     {
                       key: 'who',
+                      sort: (r) => r.actorName,
                       header: 'By',
                       cell: (r) => r.actorName ?? 'System',
                       className: 'text-muted-foreground',
                     },
                     {
                       key: 'when',
+                      sort: (r) => r.createdAt,
                       header: 'When',
                       cell: (r) => <span title={formatDateTime(r.createdAt)}>{formatRelative(r.createdAt)}</span>,
                       className: 'whitespace-nowrap text-muted-foreground',
@@ -326,9 +329,10 @@ export function DashboardPage() {
                 rowKey={(r) => r.id}
                 columns={
                   [
-                    { key: 'email', header: 'Account', cell: (r) => r.email },
+                    { key: 'email', sort: (r) => r.email, header: 'Account', cell: (r) => r.email },
                     {
                       key: 'outcome',
+                      sort: (r) => (r.success ? 1 : 0),
                       header: 'Outcome',
                       cell: (r) =>
                         r.success ? (
@@ -343,6 +347,7 @@ export function DashboardPage() {
                     },
                     {
                       key: 'ip',
+                      sort: (r) => r.ipAddress,
                       header: 'IP address',
                       cell: (r) => r.ipAddress ?? '—',
                       hideBelow: 'md',
@@ -350,6 +355,7 @@ export function DashboardPage() {
                     },
                     {
                       key: 'when',
+                      sort: (r) => r.createdAt,
                       header: 'When',
                       cell: (r) => formatRelative(r.createdAt),
                       className: 'whitespace-nowrap text-muted-foreground',

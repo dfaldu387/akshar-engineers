@@ -15,7 +15,7 @@ import { dispatches, taxInvoiceLines, taxInvoices } from '../../database/schema.
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import { natural, sortOrder, fieldError, matches, refuseFutureDate, rowsOf } from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 import { findParty } from '../parties/parties.service.js';
 import { BILLED, refuseIfBilled } from '../sales/sales.service.js';
@@ -69,6 +69,15 @@ async function audit(tx: Tx, req: Request, action: string, id: string, ref: stri
   );
 }
 
+const SORT = {
+  no: natural(sql`i.invoice_no`),
+  date: sql`i.invoice_date`,
+  customer: natural(sql`i.bill_name`),
+  orders: natural(sql`t.orders`),
+  taxable: sql`t.amount`,
+  total: sql`t.amount * (100 + i.gst_rate)`,
+};
+
 export const invoicesService = {
   async list(q: ReceiptListQuery) {
     const rows = await rowsOf<
@@ -87,7 +96,7 @@ export const invoicesService = {
         from tax_invoice_lines l where l.invoice_id = i.id
       ) t
       where ${matches(q.search, sql`i.invoice_no`, sql`i.bill_name`, sql`t.orders`)}
-      order by i.invoice_date desc, i.created_at desc limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
+      order by ${sortOrder(q, SORT, sql`i.invoice_date desc, i.created_at desc`)} limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
     return {
       items: rows.map(({ total: _t, amount, gstRate, stateCode, ...r }): InvoiceListItem => {
         const { subTotal, grandTotal } = orderTotals([amount], gstRate, stateCode, currentCompany().stateCode);
@@ -185,7 +194,7 @@ export const invoicesService = {
           ...header,
           invoiceNo,
           billName: customer.name,
-          billAddress: customer.address,
+          billAddress: customer.address ?? customer.city,
           billGstin: customer.gstin,
           stateCode: customer.stateCode,
           gstRate: found[0]!.gstRate,

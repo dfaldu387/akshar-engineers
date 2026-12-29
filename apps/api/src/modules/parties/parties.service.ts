@@ -1,12 +1,12 @@
 import type { Request } from 'express';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
-import type { Party, PartyInput, PartyListQuery } from '@akshar/shared';
+import { GST_STATES, type Party, type PartyInput, type PartyListQuery } from '@akshar/shared';
 import { db, withTransaction } from '../../database/db.js';
 import { parties } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, type Executor } from '../../utils/query.js';
+import { natural, ranked, sortOrder, fieldError, matches, type Executor } from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 
 export type PartyKind = 'customer' | 'supplier';
@@ -26,6 +26,18 @@ export async function findParty(id: string, kind: PartyKind, executor: Executor 
   return toParty(row);
 }
 
+const STATES_BY_NAME = Object.entries(GST_STATES)
+  .sort(([, a], [, b]) => a.localeCompare(b))
+  .map(([code]) => code);
+const SORT = {
+  code: natural(parties.code),
+  name: natural(parties.name),
+  state: ranked(parties.stateCode, STATES_BY_NAME),
+  city: natural(parties.city),
+  gstin: sql`${parties.gstin}`,
+  contact: natural(sql`coalesce(${parties.contactPerson}, ${parties.phone})`),
+};
+
 export const partiesService = {
   async list(kind: PartyKind, q: PartyListQuery) {
     const where = and(
@@ -35,8 +47,7 @@ export const partiesService = {
         q.search,
         sql`${parties.name}`,
         sql`${parties.code}`,
-        sql`${parties.gstin}`,
-        sql`${parties.contactPerson}`,
+        ...(kind === 'customer' ? [sql`${parties.city}`] : [sql`${parties.gstin}`, sql`${parties.contactPerson}`]),
       ),
     );
     const [rows, [total]] = await Promise.all([
@@ -44,7 +55,7 @@ export const partiesService = {
         .select()
         .from(parties)
         .where(where)
-        .orderBy(asc(sql`lower(${parties.name})`))
+        .orderBy(sortOrder(q, SORT, sql`lower(${parties.name}), ${parties.id}`))
         .limit(q.pageSize)
         .offset((q.page - 1) * q.pageSize),
       db.select({ n: count() }).from(parties).where(where),

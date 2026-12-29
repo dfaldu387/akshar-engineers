@@ -27,8 +27,9 @@ import { usePermission } from '../../hooks/use-auth';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { productionService } from '../../services/erp.service';
+import { MachineForm } from './machine-form';
+import { PROCESS_LABELS, machineField, workOrderField } from './production-fields';
 
-export const PROCESS_LABELS = { cutting: 'Cutting', turning: 'Turning', milling: 'Milling', slotting: 'Slotting' };
 export const PRODUCTION_OPTIONS = {
   queryKey: ['production', 'options'],
   queryFn: () => productionService.options(),
@@ -73,6 +74,7 @@ export function ProductionLogPage() {
   const columns: Column<ProductionLogEntry>[] = [
     {
       key: 'machine',
+      sort: (l) => l.machineCode,
       header: 'Machine',
       className: 'whitespace-nowrap',
       cell: (l) => (
@@ -82,9 +84,10 @@ export function ProductionLogPage() {
         </>
       ),
     },
-    { key: 'operator', header: 'Operator', cell: (l) => l.operatorName },
+    { key: 'operator', sort: (l) => l.operatorName, header: 'Operator', cell: (l) => l.operatorName },
     {
       key: 'job',
+      sort: (l) => l.woNo,
       header: 'Work order',
       cell: (l) => (
         <>
@@ -105,6 +108,7 @@ export function ProductionLogPage() {
     },
     {
       key: 'time',
+      sort: (l) => l.startTime,
       header: 'Time',
       className: 'whitespace-nowrap tabular-nums',
       cell: (l) => (
@@ -114,10 +118,23 @@ export function ProductionLogPage() {
         </>
       ),
     },
-    { key: 'cycle', header: 'Cycle (s)', className: 'text-right tabular-nums', cell: (l) => l.cycleTimeSec },
-    { key: 'setting', header: 'Setting (min)', className: 'text-right tabular-nums', cell: (l) => l.settingMin || '—' },
+    {
+      key: 'cycle',
+      sort: (l) => l.cycleTimeSec,
+      header: 'Cycle (s)',
+      className: 'text-right tabular-nums',
+      cell: (l) => l.cycleTimeSec,
+    },
+    {
+      key: 'setting',
+      sort: (l) => l.settingMin,
+      header: 'Setting (min)',
+      className: 'text-right tabular-nums',
+      cell: (l) => l.settingMin || '—',
+    },
     {
       key: 'down',
+      sort: (l) => l.downtimeMin,
       header: 'Downtime (min)',
       className: 'text-right tabular-nums',
       cell: (l) => (
@@ -127,15 +144,23 @@ export function ProductionLogPage() {
         </>
       ),
     },
-    { key: 'target', header: 'Target', className: 'text-right tabular-nums', cell: (l) => formatNumber(l.targetQty) },
+    {
+      key: 'target',
+      sort: (l) => l.targetQty,
+      header: 'Target',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatNumber(l.targetQty),
+    },
     {
       key: 'actual',
+      sort: (l) => l.actualQty,
       header: 'Actual',
       className: 'text-right font-semibold tabular-nums',
       cell: (l) => formatNumber(l.actualQty),
     },
     {
       key: 'rejected',
+      sort: (l) => l.rejectedQty,
       header: 'Rejected',
       className: 'text-right tabular-nums',
       cell: (l) => (
@@ -144,6 +169,7 @@ export function ProductionLogPage() {
     },
     {
       key: 'eff',
+      sort: (l) => l.efficiency,
       header: 'Efficiency',
       className: 'text-right tabular-nums',
       cell: (l) => <Efficiency value={l.efficiency} />,
@@ -338,6 +364,8 @@ export function LogDialog({
   onSaved: (input: ProductionLogInput) => void;
   onClose: () => void;
 }) {
+  const canAddMachine = usePermission('production.edit');
+  const [addingMachine, setAddingMachine] = useState(false);
   const machines = (options?.machines ?? []).filter((m) => m.isActive || m.id === entry?.machineId);
   const cards = options?.jobCards ?? [];
   const cardChoices = cards.map((c) => ({
@@ -350,14 +378,7 @@ export function LogDialog({
   }
   const fields: FieldDef[] = [
     { name: 'logDate', label: 'Date', type: 'date', required: true },
-    {
-      name: 'machineId',
-      label: 'Machine',
-      type: 'select',
-      required: true,
-      placeholder: 'Choose',
-      options: machines.map((m) => ({ value: m.id, label: `${m.code} · ${PROCESS_LABELS[m.process]}` })),
-    },
+    machineField(machines, canAddMachine ? () => setAddingMachine(true) : undefined),
     {
       name: 'operatorName',
       label: 'Operator',
@@ -365,13 +386,7 @@ export function LogDialog({
       wide: true,
       suggestions: (options?.operators ?? []).map((value) => ({ value })),
     },
-    {
-      name: 'woNo',
-      label: 'Work order',
-      required: true,
-      wide: true,
-      suggestions: (options?.workOrders ?? []).map((w) => ({ value: w.woNo, label: `${w.partName} · ${w.metal}` })),
-    },
+    workOrderField(options?.workOrders, entry?.woNo ?? draft.woNo),
     { name: 'setup', label: 'Setup' },
     { name: 'cycleTimeSec', label: 'Cycle time (sec)', type: 'number', required: true },
     { name: 'startTime', label: 'Start time', type: 'time', required: true },
@@ -441,6 +456,12 @@ export function LogDialog({
               </FormField>
             ) : null}
             <FieldGrid fields={fields} form={form} />
+            {addingMachine ? (
+              <MachineForm
+                onSaved={(m) => form.setValue('machineId', m.id, { shouldDirty: true, shouldValidate: true })}
+                onClose={() => setAddingMachine(false)}
+              />
+            ) : null}
             <p role="status" className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm tabular-nums">
               {job ? `${job.partName}, ${job.metal}, job of ${formatNumber(job.jobQty)}. ` : ''}
               {figures ? (

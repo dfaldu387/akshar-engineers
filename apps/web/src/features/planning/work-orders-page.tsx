@@ -12,11 +12,10 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { PLANNING_KEY, planningService } from '../../services/planning.service';
 import { JobsTable, STATE_META } from './planning-parts';
 import { WorkOrderFormDialog } from './work-order-form-dialog';
-
-const PAGE_SIZE = 25;
 
 export function WorkOrdersPage() {
   const [params] = useSearchParams();
@@ -24,15 +23,14 @@ export function WorkOrdersPage() {
   const [search, setSearch] = useState(linked);
   const [state, setState] = useState<JobState | ''>('');
   const [stage, setStage] = useState<StageType | ''>('');
-  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
 
   // The navbar search links here with ?q=, including while this page is already open.
   useEffect(() => setSearch(linked), [linked]);
-  useEffect(() => setPage(1), [debounced, state, stage]);
+  const table = useTable([debounced, state, stage]);
 
-  const listParams = { page, pageSize: PAGE_SIZE, search: debounced, state, stage };
+  const listParams = { ...table.params, search: debounced, state, stage };
   const list = useQuery({
     queryKey: [...PLANNING_KEY, 'list', listParams],
     queryFn: () => planningService.list(listParams),
@@ -87,10 +85,11 @@ export function WorkOrdersPage() {
             jobs={list.data?.data ?? []}
             caption="Work orders, newest first"
             isLoading={list.isPending}
+            sorting={table.sorting}
             emptyState={<EmptyState title={filtered ? 'No work orders match' : 'No work orders yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {formOpen ? <WorkOrderFormDialog onClose={() => setFormOpen(false)} /> : null}
     </div>

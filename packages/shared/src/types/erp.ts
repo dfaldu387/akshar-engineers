@@ -22,6 +22,8 @@ export interface Party {
   email: string | null;
   gstin: string | null;
   stateCode: string;
+  /** Asked for customers only; suppliers have a full address. */
+  city: string | null;
   address: string | null;
   isActive: boolean;
 }
@@ -97,6 +99,7 @@ export interface SalesOrderDetail {
   poNo: string | null;
   poDate: string | null;
   deliveryTerms: string | null;
+  paymentTerms: string | null;
   gstRate: number;
   stateCode: string;
   remarks: string | null;
@@ -199,9 +202,19 @@ export interface Machine {
   isActive: boolean;
 }
 
+/** A work order as offered in the drop-downs. */
+export interface WorkOrderChoice {
+  woNo: string;
+  partName: string;
+  metal: string;
+  jobQty: number;
+  isOpen: boolean;
+}
+
 export interface ProductionOptions {
   machines: Machine[];
-  workOrders: Array<{ woNo: string; partName: string; metal: string; jobQty: number }>;
+  /** Open jobs, and those finished lately: a shift may be written down after the job is done. */
+  workOrders: Array<WorkOrderChoice & { hasMachineWork: boolean }>;
   operators: string[];
   /** Cards that are issued or running. */
   jobCards: Array<

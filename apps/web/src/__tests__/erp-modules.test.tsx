@@ -17,6 +17,7 @@ import { AuthContext, type AuthContextValue } from '../contexts/auth-context';
 import { InvoiceForm } from '../features/invoices/invoice-form';
 import { JobCardForm } from '../features/production/job-card-form';
 import { LogDialog } from '../features/production/production-log-page';
+import { CustomersPage } from '../features/orders/parties-page';
 import { monthRange, ReportsPage } from '../features/reports/reports-page';
 import { SalesOrderForm } from '../features/sales/sales-order-form';
 import { MaterialIssueForm } from '../features/stock/material-issue-form';
@@ -34,6 +35,7 @@ const PNEUCON: Party = {
   email: null,
   gstin: null,
   stateCode: '27',
+  city: null,
   address: null,
   isActive: true,
 };
@@ -146,12 +148,40 @@ describe('sales order form', () => {
   });
 });
 
+it('customer form asks for name, code, state and city, and keeps details it does not show', async () => {
+  const saved = { ...PNEUCON, gstin: '27AADCV7316G1Z9', phone: '98765', address: 'Plot 1' };
+  const sent = mockApi({ '/customers': [saved] });
+  const user = userEvent.setup();
+  show(<CustomersPage />, ['sales.view', 'sales.create', 'sales.edit']);
+  await user.click(await screen.findByRole('button', { name: 'New customer' }));
+  for (const gone of [/GSTIN/, /Contact person/, /Phone/, /Email/, /Address/]) {
+    expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
+  }
+  await user.type(screen.getByLabelText(/^Name/), 'Mumbai Valves');
+  await user.type(screen.getByLabelText(/^Customer code/), 'M1');
+  await user.type(screen.getByLabelText(/^City/), 'Mumbai');
+  await user.click(screen.getByRole('button', { name: 'Add customer' }));
+  await waitFor(() => expect(sent.find((s) => s.method === 'POST')).toBeDefined());
+  expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({ code: 'M1', city: 'Mumbai', gstin: null });
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Pneucon' }));
+  await user.type(screen.getByLabelText(/^City/), 'Thane');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(sent.find((s) => s.method === 'PUT')).toBeDefined());
+  expect(sent.find((s) => s.method === 'PUT')?.body).toMatchObject({
+    city: 'Thane',
+    gstin: '27AADCV7316G1Z9',
+    phone: '98765',
+    address: 'Plot 1',
+  });
+});
+
 it('production log entry shows target and efficiency before saving', async () => {
   const sent = mockApi({});
   const user = userEvent.setup();
   const options: ProductionOptions = {
     machines: [{ id: PNEUCON.id, code: 'T-2', process: 'turning', isActive: true }],
-    workOrders: [{ woNo: 'S-1269', partName: 'BALL', metal: 'SS316', jobQty: 75 }],
+    workOrders: [{ woNo: 'S-1269', partName: 'BALL', metal: 'SS316', jobQty: 75, isOpen: true, hasMachineWork: true }],
     operators: [],
     jobCards: [
       {
@@ -169,7 +199,7 @@ it('production log entry shows target and efficiency before saving', async () =>
     ],
   };
   show(<LogDialog entry={null} draft={{}} options={options} onSaved={vi.fn()} onClose={vi.fn()} />);
-  await user.type(screen.getByLabelText(/Work order/), 's-1269');
+  await user.selectOptions(screen.getByLabelText(/Work order/), 'S-1269');
   await user.type(screen.getByLabelText(/Cycle time/), '90');
   await user.type(screen.getByLabelText(/Actual qty/), '360');
   const status = screen.getByRole('status');
@@ -177,7 +207,7 @@ it('production log entry shows target and efficiency before saving', async () =>
   expect(status).toHaveTextContent('720 min worked, target 480, efficiency 75.0%');
 
   // A job card fills in the rest and goes along with the entry.
-  await user.clear(screen.getByLabelText(/Work order/));
+  await user.selectOptions(screen.getByLabelText(/Work order/), '');
   await user.selectOptions(screen.getByLabelText('Job card'), '7b0f3f39-6f5c-4a57-9c1e-333333333333');
   expect(screen.getByLabelText(/Work order/)).toHaveValue('S-1269');
   expect(screen.getByLabelText(/Operator/)).toHaveValue('VIKASH');
@@ -190,6 +220,28 @@ it('production log entry shows target and efficiency before saving', async () =>
       setup: '1',
     }),
   );
+});
+
+it('adds a machine from the drop-down without saving or losing the entry', async () => {
+  const added = { id: '7b0f3f39-6f5c-4a57-9c1e-555555555555', code: 'T-9', process: 'turning', isActive: true };
+  const sent = mockApi({ '/production/machines': added });
+  const user = userEvent.setup();
+  const options: ProductionOptions = { machines: [], workOrders: [], operators: [], jobCards: [] };
+  const dialog = <LogDialog entry={null} draft={{}} options={options} onSaved={vi.fn()} onClose={vi.fn()} />;
+  const first = show(dialog);
+  expect(screen.queryByRole('option', { name: '+ Add machine' })).not.toBeInTheDocument();
+  first.unmount();
+  show(dialog, ['production.edit']);
+  await user.type(screen.getByLabelText(/Actual qty/), '360');
+  await user.selectOptions(screen.getByLabelText(/Machine/), '+ Add machine');
+  await user.type(await screen.findByLabelText(/Machine No/), 't-9');
+  await user.click(screen.getByRole('button', { name: 'Save machine' }));
+  await waitFor(() => expect(screen.queryByLabelText(/Machine No/)).not.toBeInTheDocument());
+  expect(sent.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([
+    { code: 'T-9', process: 'turning', isActive: true },
+  ]);
+  expect(screen.getByLabelText(/Actual qty/)).toHaveValue(360);
+  expect(screen.queryByText(/required/i)).not.toBeInTheDocument();
 });
 
 it('job card form offers the pieces that are not on a card yet', async () => {
@@ -210,7 +262,10 @@ it('job card form offers the pieces that are not on a card yet', async () => {
   const sent = mockApi({
     '/production/options': {
       machines: [{ id: PNEUCON.id, code: 'T-2', process: 'turning', isActive: true }],
-      workOrders: [],
+      workOrders: [
+        { woNo: 'R-1', partName: 'STEM', metal: 'SS304', jobQty: 100, isOpen: true, hasMachineWork: true },
+        { woNo: 'S-1269', partName: 'BALL', metal: 'SS316', jobQty: 75, isOpen: true, hasMachineWork: false },
+      ],
       operators: [],
       jobCards: [],
     } satisfies ProductionOptions,
@@ -220,7 +275,11 @@ it('job card form offers the pieces that are not on a card yet', async () => {
   const user = userEvent.setup();
   const onClose = vi.fn();
   show(<JobCardForm onClose={onClose} />);
-  await user.type(screen.getByLabelText(/Work order/), 'r-1');
+  await user.selectOptions(
+    screen.getByLabelText(/Work order/),
+    await screen.findByRole('option', { name: 'R-1 · STEM · SS304' }),
+  );
+  expect(screen.queryByRole('option', { name: /S-1269/ })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText(/Quantity/)).toHaveValue(100));
   await user.type(screen.getByLabelText('Setup'), '1');
   expect(screen.getByLabelText(/Quantity/)).toHaveValue(40);
@@ -390,7 +449,7 @@ it('puts the new pages in the menu and trail by permission', () => {
   expect(buildCrumbs('/work-orders').map((c) => c.label)).toEqual(['Sales', 'Work Orders']);
   expect(buildCrumbs('/job-cards/abc').map((c) => c.label)).toEqual(['Production', 'Job Cards', 'Details']);
   expect(menu('sales.view', 'reports.view')).toEqual([
-    ['sales', ['sales-orders', 'customers']],
+    ['sales', ['customers', 'sales-orders']],
     ['reports', undefined],
   ]);
   expect(menu('stock.view', 'invoices.view')).toEqual([

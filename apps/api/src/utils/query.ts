@@ -1,6 +1,7 @@
 import type { Request } from 'express';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import type { PageQuery } from '@akshar/shared';
 import { db, type Tx } from '../database/db.js';
 import { parse } from '../middleware/validate.js';
 import { errors } from './errors.js';
@@ -35,6 +36,20 @@ export function matches(search: string, ...columns: SQL[]): SQL {
     columns.map((c) => sql`${c} ilike ${term}`),
     sql` or `,
   )})`;
+}
+
+/** Orders text the way people count: PO/26-27/8 before PO/26-27/154. */
+export const natural = (column: SQL | AnyColumn) =>
+  sql`regexp_replace(regexp_replace(lower(${column}::text), '([0-9]+)', ${'0'.repeat(19)} || '\\1', 'g'), '[0-9]*([0-9]{20})', '\\1', 'g')`;
+
+/** Orders a code by its place in `values`, e.g. a status by its step and not by its spelling. */
+export const ranked = (column: SQL | AnyColumn, values: readonly string[]) =>
+  sql`array_position(string_to_array(${values.join(',')}, ','), ${column}::text)`;
+
+/** "Order by" for the column the user clicked. `usual` is the list's own order, and settles ties. */
+export function sortOrder(q: Pick<PageQuery, 'sortBy' | 'sortDir'>, columns: Record<string, SQL>, usual: SQL): SQL {
+  if (!q.sortBy || !Object.hasOwn(columns, q.sortBy)) return usual;
+  return sql`${columns[q.sortBy]!} ${sql.raw(q.sortDir === 'desc' ? 'desc' : 'asc')} nulls last, ${usual}`;
 }
 
 const NUMBER_COLUMNS = {

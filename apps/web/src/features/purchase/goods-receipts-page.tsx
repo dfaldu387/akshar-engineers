@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Plus, Printer } from 'lucide-react';
@@ -9,21 +9,23 @@ import { DataTable, type Column } from '../../components/common/data-table';
 import { PageHeader } from '../../components/common/page-header';
 import { Pagination } from '../../components/common/pagination';
 import { PermissionGuard } from '../../components/common/permission-guard';
-import { PrintDocument, PrintHeading, PrintTable } from '../../components/common/print-document';
 import { SearchInput } from '../../components/common/search-input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { purchaseService } from '../../services/erp.service';
 import { InfoGrid, Section } from '../orders/order-parts';
+import { GoodsReceiptPrint } from '../orders/order-prints';
 import { GoodsReceiptForm } from './goods-receipt-form';
 
 const COLUMNS: Column<GoodsReceiptListItem>[] = [
   {
     key: 'no',
+    sort: true,
     header: 'GRN No.',
     className: 'whitespace-nowrap',
     cell: (g) => (
@@ -36,9 +38,16 @@ const COLUMNS: Column<GoodsReceiptListItem>[] = [
       </Link>
     ),
   },
-  { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (g) => formatDay(g.grnDate) },
+  {
+    key: 'date',
+    sort: true,
+    header: 'Date',
+    className: 'whitespace-nowrap tabular-nums',
+    cell: (g) => formatDay(g.grnDate),
+  },
   {
     key: 'supplier',
+    sort: true,
     header: 'Supplier',
     cell: (g) => (
       <span className="font-medium">
@@ -46,21 +55,20 @@ const COLUMNS: Column<GoodsReceiptListItem>[] = [
       </span>
     ),
   },
-  { key: 'po', header: 'PO No.', cell: (g) => g.poNos },
-  { key: 'challan', header: 'Challan', hideBelow: 'md', cell: (g) => g.challanNo ?? '—' },
-  { key: 'invoice', header: 'Invoice', hideBelow: 'md', cell: (g) => g.invoiceNo ?? '—' },
-  { key: 'nos', header: 'Nos', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyNos) },
-  { key: 'kg', header: 'Kg', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyKg) },
+  { key: 'po', sort: true, header: 'PO No.', cell: (g) => g.poNos },
+  { key: 'challan', sort: true, header: 'Challan', hideBelow: 'md', cell: (g) => g.challanNo ?? '—' },
+  { key: 'invoice', sort: true, header: 'Invoice', hideBelow: 'md', cell: (g) => g.invoiceNo ?? '—' },
+  { key: 'nos', sort: true, header: 'Nos', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyNos) },
+  { key: 'kg', sort: true, header: 'Kg', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyKg) },
 ];
 
 export function GoodsReceiptsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced]);
-  const params = { page, pageSize: 25, search: debounced };
+  const table = useTable([debounced]);
+  const params = { ...table.params, search: debounced };
   const list = useQuery({
     queryKey: ['goods-receipts', params],
     queryFn: () => purchaseService.receipts(params),
@@ -97,11 +105,12 @@ export function GoodsReceiptsPage() {
             rows={list.data?.data ?? []}
             rowKey={(g) => g.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             onRowClick={(g) => navigate(`/goods-receipts/${g.id}`)}
             emptyState={<EmptyState title={debounced ? 'No receipts match' : 'No goods received yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {formOpen ? <GoodsReceiptForm onClose={() => setFormOpen(false)} /> : null}
     </div>
@@ -112,6 +121,7 @@ type Line = GoodsReceiptDetail['lines'][number];
 const LINE_COLUMNS: Column<Line>[] = [
   {
     key: 'item',
+    sort: (l) => l.description,
     header: 'Product',
     cell: (l) => (
       <div className="min-w-44">
@@ -120,24 +130,39 @@ const LINE_COLUMNS: Column<Line>[] = [
       </div>
     ),
   },
-  { key: 'batch', header: 'Batch', cell: (l) => l.batchNo ?? '—' },
-  { key: 'heat', header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
-  { key: 'nos', header: 'Nos', className: 'text-right tabular-nums', cell: (l) => l.qtyNos ?? '—' },
+  { key: 'batch', sort: (l) => l.batchNo, header: 'Batch', cell: (l) => l.batchNo ?? '—' },
+  { key: 'heat', sort: (l) => l.heatNo, header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
+  {
+    key: 'nos',
+    sort: (l) => l.qtyNos,
+    header: 'Nos',
+    className: 'text-right tabular-nums',
+    cell: (l) => l.qtyNos ?? '—',
+  },
   {
     key: 'challan',
+    sort: (l) => l.challanKg,
     header: 'Challan kg',
     className: 'text-right tabular-nums',
     cell: (l) => l.challanKg?.toFixed(3) ?? '—',
   },
-  { key: 'kg', header: 'Received kg', className: 'text-right tabular-nums', cell: (l) => l.qtyKg?.toFixed(3) ?? '—' },
+  {
+    key: 'kg',
+    sort: (l) => l.qtyKg,
+    header: 'Received kg',
+    className: 'text-right tabular-nums',
+    cell: (l) => l.qtyKg?.toFixed(3) ?? '—',
+  },
   {
     key: 'rate',
+    sort: (l) => l.rate,
     header: 'Rate',
     className: 'whitespace-nowrap text-right tabular-nums',
     cell: (l) => `${formatMoney(l.rate)} ${RATE_BASES[l.rateBasis]}`,
   },
   {
     key: 'po',
+    sort: (l) => l.poNo,
     header: 'PO No.',
     cell: (l) => (
       <Link to={`/purchase-orders/${l.poId}`} className="whitespace-nowrap font-semibold text-primary hover:underline">
@@ -217,51 +242,7 @@ export function GoodsReceiptPage() {
         loading={cancel.isPending}
         onConfirm={() => cancel.mutate()}
       />
-      <PrintDocument title={g.isCancelled ? 'Goods Receipt Note (Cancelled)' : 'Goods Receipt Note'}>
-        <PrintHeading
-          party={g.supplier}
-          details={[
-            ['GRN No.', g.grnNo],
-            ['GRN Date', formatDay(g.grnDate)],
-            ['Challan No.', g.challanNo],
-            ['Challan Date', g.challanDate && formatDay(g.challanDate)],
-            ['Invoice No.', g.invoiceNo],
-          ]}
-        />
-        <PrintTable
-          rows={g.lines}
-          columns={[
-            { header: 'Sr.', cell: (_l, i) => i + 1 },
-            {
-              header: 'Product Name',
-              cell: (l) => (
-                <>
-                  {[l.itemCode, l.description].filter(Boolean).join('-')}
-                  {l.size ? <div>{l.size}</div> : null}
-                </>
-              ),
-            },
-            { header: 'Batch / Heat', cell: (l) => [l.batchNo, l.heatNo].filter(Boolean).join(' / ') || '-' },
-            { header: 'Material', cell: (l) => l.metal },
-            { header: 'Quantity (Kgs)', numeric: true, cell: (l) => l.qtyKg?.toFixed(3) },
-            { header: 'Quantity (Nos)', numeric: true, cell: (l) => l.qtyNos },
-            { header: 'Rate', numeric: true, cell: (l) => formatMoney(l.rate) },
-            {
-              header: 'P.O. No.',
-              cell: (l) => (
-                <>
-                  {l.poNo}
-                  <div>{formatDay(l.poDate)}</div>
-                </>
-              ),
-            },
-          ]}
-          footer={['', '', '', 'Total', kg.toFixed(3), formatNumber(nos), '', '']}
-        />
-        <p className="mt-2 text-[10px]">
-          <b>Note:</b> {g.note}
-        </p>
-      </PrintDocument>
+      <GoodsReceiptPrint receipt={g} />
     </div>
   );
 }

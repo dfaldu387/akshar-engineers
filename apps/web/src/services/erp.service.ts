@@ -39,6 +39,7 @@ import type {
   StockList,
   StockLotDetail,
   UnbilledDispatch,
+  WorkOrderChoice,
 } from '@akshar/shared';
 import { api } from '../lib/api';
 
@@ -46,6 +47,8 @@ type Page<T> = Promise<{ data: T[]; meta: PaginationMeta }>;
 export interface ListParams {
   page: number;
   pageSize: number;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
   search?: string;
   status?: string;
   overdue?: boolean;
@@ -110,6 +113,7 @@ export const stockService = {
   issues: (params: ListParams) =>
     api.get<MaterialIssueListItem[]>('/material-issues', params) as Page<MaterialIssueListItem>,
   issue: async (id: string) => (await api.get<MaterialIssueDetail>(`/material-issues/${id}`)).data,
+  jobs: async (kind: 'issue' | 'return') => (await api.get<WorkOrderChoice[]>('/material-issues/jobs', { kind })).data,
   job: async (woNo: string) => (await api.get<IssueJob>('/material-issues/job', { woNo })).data,
   saveIssue: (input: MaterialIssueInput) => api.post<MaterialIssueDetail>('/material-issues', input),
   cancelIssue: (id: string) => api.post<MaterialIssueDetail>(`/material-issues/${id}/cancel`),

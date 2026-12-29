@@ -17,6 +17,8 @@ export const PLANNING_KEY = ['planning'] as const;
 export interface WorkOrderListParams {
   page: number;
   pageSize: number;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
   search?: string;
   state?: JobState | '';
   stage?: StageType | '';

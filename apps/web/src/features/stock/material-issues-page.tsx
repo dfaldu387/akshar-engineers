@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, PackageMinus, PackagePlus, Printer } from 'lucide-react';
@@ -17,6 +17,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { usePermission } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { formatDay, formatNumber } from '../../lib/format';
 import { stockService } from '../../services/erp.service';
 import { InfoGrid, Section } from '../orders/order-parts';
@@ -34,6 +35,7 @@ function Tags({ kind, isCancelled }: { kind: 'issue' | 'return'; isCancelled: bo
 const COLUMNS: Column<MaterialIssueListItem>[] = [
   {
     key: 'no',
+    sort: true,
     header: 'Slip No.',
     cell: (m) => (
       <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -48,9 +50,16 @@ const COLUMNS: Column<MaterialIssueListItem>[] = [
       </span>
     ),
   },
-  { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (m) => formatDay(m.issuedOn) },
+  {
+    key: 'date',
+    sort: true,
+    header: 'Date',
+    className: 'whitespace-nowrap tabular-nums',
+    cell: (m) => formatDay(m.issuedOn),
+  },
   {
     key: 'wo',
+    sort: true,
     header: 'Work order',
     cell: (m) => (
       <>
@@ -59,19 +68,30 @@ const COLUMNS: Column<MaterialIssueListItem>[] = [
       </>
     ),
   },
-  { key: 'material', header: 'Material', hideBelow: 'md', cell: (m) => m.materials },
-  { key: 'kg', header: 'Kg', className: 'text-right tabular-nums', cell: (m) => (m.kg ? m.kg.toFixed(3) : '—') },
-  { key: 'nos', header: 'Nos', className: 'text-right tabular-nums', cell: (m) => (m.nos ? formatNumber(m.nos) : '—') },
+  { key: 'material', sort: true, header: 'Material', hideBelow: 'md', cell: (m) => m.materials },
+  {
+    key: 'kg',
+    sort: true,
+    header: 'Kg',
+    className: 'text-right tabular-nums',
+    cell: (m) => (m.kg ? m.kg.toFixed(3) : '—'),
+  },
+  {
+    key: 'nos',
+    sort: true,
+    header: 'Nos',
+    className: 'text-right tabular-nums',
+    cell: (m) => (m.nos ? formatNumber(m.nos) : '—'),
+  },
 ];
 
 export function MaterialIssuesPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [form, setForm] = useState<'issue' | 'return' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced]);
-  const params = { page, pageSize: 25, search: debounced };
+  const table = useTable([debounced]);
+  const params = { ...table.params, search: debounced };
   const list = useQuery({
     queryKey: ['material-issues', params],
     queryFn: () => stockService.issues(params),
@@ -111,11 +131,12 @@ export function MaterialIssuesPage() {
             rows={list.data?.data ?? []}
             rowKey={(m) => m.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             onRowClick={(m) => navigate(`/material-issues/${m.id}`)}
             emptyState={<EmptyState title={debounced ? 'No slips match' : 'No material issued yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {form ? <MaterialIssueForm kind={form} onClose={() => setForm(null)} /> : null}
     </div>
@@ -126,6 +147,7 @@ type Line = MaterialIssueDetail['lines'][number];
 const LINE_COLUMNS: Column<Line>[] = [
   {
     key: 'material',
+    sort: (l) => l.description,
     header: 'Material',
     cell: (l) => (
       <div className="min-w-44">
@@ -136,11 +158,23 @@ const LINE_COLUMNS: Column<Line>[] = [
       </div>
     ),
   },
-  { key: 'metal', header: 'Metal', cell: (l) => l.metal },
-  { key: 'batch', header: 'Batch', cell: (l) => l.batchNo ?? '—' },
-  { key: 'heat', header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
-  { key: 'kg', header: 'Kg', className: 'text-right tabular-nums', cell: (l) => l.qtyKg?.toFixed(3) ?? '—' },
-  { key: 'nos', header: 'Nos', className: 'text-right tabular-nums', cell: (l) => l.qtyNos ?? '—' },
+  { key: 'metal', sort: (l) => l.metal, header: 'Metal', cell: (l) => l.metal },
+  { key: 'batch', sort: (l) => l.batchNo, header: 'Batch', cell: (l) => l.batchNo ?? '—' },
+  { key: 'heat', sort: (l) => l.heatNo, header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
+  {
+    key: 'kg',
+    sort: (l) => l.qtyKg,
+    header: 'Kg',
+    className: 'text-right tabular-nums',
+    cell: (l) => l.qtyKg?.toFixed(3) ?? '—',
+  },
+  {
+    key: 'nos',
+    sort: (l) => l.qtyNos,
+    header: 'Nos',
+    className: 'text-right tabular-nums',
+    cell: (l) => l.qtyNos ?? '—',
+  },
 ];
 
 export function MaterialIssuePage() {

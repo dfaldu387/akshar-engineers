@@ -14,13 +14,23 @@ import {
   type StockLot,
   type StockLotDetail,
   type StockMove,
+  type WorkOrderChoice,
 } from '@akshar/shared';
 import { db, withTransaction, type Tx } from '../../database/db.js';
 import { materialIssueLines, materialIssues, stockCounts, stockLots } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf, type Executor } from '../../utils/query.js';
+import {
+  natural,
+  sortOrder,
+  fieldError,
+  matches,
+  nextNumber,
+  refuseFutureDate,
+  rowsOf,
+  type Executor,
+} from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 
 /** Issue lines that count, with returns as negative quantities. */
@@ -140,7 +150,26 @@ export async function syncRouteCard(workOrderId: string, tx: Tx): Promise<void> 
     where w.id = ${workOrderId}`);
 }
 
-async function findIssues(where: SQL, page: { limit: number; offset: number }) {
+const ISSUE_ORDER = sql`h.issued_on desc, h.created_at desc`;
+const ISSUE_SORT = {
+  no: natural(sql`h.issue_no`),
+  date: sql`h.issued_on`,
+  wo: natural(sql`w.wo_no`),
+  material: natural(sql`t.materials`),
+  kg: sql`t.kg`,
+  nos: sql`t.nos`,
+};
+const LOT_SORT = {
+  material: natural(sql`s.description`),
+  metal: natural(sql`s.metal`),
+  batch: natural(sql`s.batch_no`),
+  heat: natural(sql`s.heat_no`),
+  source: sql`s.received_on`,
+  kg: sql`s.balance_kg`,
+  nos: sql`s.balance_nos`,
+};
+
+async function findIssues(where: SQL, page: { limit: number; offset: number }, order = ISSUE_ORDER) {
   return rowsOf<MaterialIssueListItem & { total: number }>(sql`
     select h.id, h.issue_no as "issueNo", h.issued_on::text as "issuedOn", h.kind, w.id as "workOrderId", w.wo_no as "woNo",
       w.part_name as "partName", t.materials, t.kg::float8 as kg, t.nos, (h.cancelled_at is not null) as "isCancelled",
@@ -151,7 +180,7 @@ async function findIssues(where: SQL, page: { limit: number; offset: number }) {
         coalesce(sum(l.qty_kg), 0) as kg, coalesce(sum(l.qty_nos), 0)::int as nos
       from material_issue_lines l join stock_lots s on s.id = l.lot_id where l.issue_id = h.id
     ) t
-    where ${where} order by h.issued_on desc, h.created_at desc limit ${page.limit} offset ${page.offset}`);
+    where ${where} order by ${order} limit ${page.limit} offset ${page.offset}`);
 }
 
 export const stockService = {
@@ -177,9 +206,14 @@ export const stockService = {
       ],
       sql` and `,
     );
+    const order = sortOrder(
+      q,
+      seesRates(req) ? { ...LOT_SORT, value: VALUE } : LOT_SORT,
+      sql`s.metal, s.description, s.received_on, s.batch_no, s.id`,
+    );
     const [items, [totals]] = await Promise.all([
       rowsOf<StockLot>(sql`select ${LOT_COLUMNS} from ${LOT_SOURCE} where ${where}
-        order by s.metal, s.description, s.received_on, s.batch_no, s.id limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`),
+        order by ${order} limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`),
       rowsOf<StockList['totals']>(sql`select count(*)::int as lots, coalesce(sum(s.balance_kg), 0)::float8 as kg,
         coalesce(sum(s.balance_nos), 0)::int as nos, coalesce(sum(${VALUE}), 0)::float8 as value from ${LOT_SOURCE} where ${where}`),
     ]);
@@ -266,6 +300,7 @@ export const stockService = {
     const rows = await findIssues(
       matches(q.search, sql`h.issue_no`, sql`w.wo_no`, sql`w.part_name`, sql`t.materials`),
       { limit: q.pageSize, offset: (q.page - 1) * q.pageSize },
+      sortOrder(q, ISSUE_SORT, ISSUE_ORDER),
     );
     return {
       items: rows.map(({ total: _t, ...r }) => r),
@@ -286,6 +321,18 @@ export const stockService = {
         l.qty_kg::float8 as "qtyKg", l.qty_nos as "qtyNos"
       from material_issue_lines l join stock_lots s on s.id = l.lot_id where l.issue_id = ${id} order by l.sequence`);
     return { ...head, lines };
+  },
+
+  /** Work orders that can be given material, or that still hold some to bring back. */
+  async issueJobs(kind: 'issue' | 'return'): Promise<WorkOrderChoice[]> {
+    const isOpen = sql`(w.cancelled_at is null
+      and exists (select 1 from work_order_stages s where s.work_order_id = w.id and s.status <> 'done'))`;
+    const holdsMaterial = sql`w.id in (select x.work_order_id from (
+      select i.work_order_id from (${ISSUED}) i group by i.work_order_id, i.lot_id having sum(i.kg) > 0 or sum(i.nos) > 0) x)`;
+    return rowsOf<WorkOrderChoice>(sql`
+      select w.wo_no as "woNo", w.part_name as "partName", w.metal, w.job_qty as "jobQty", ${isOpen} as "isOpen"
+      from work_orders w where ${kind === 'issue' ? isOpen : holdsMaterial}
+      order by "isOpen" desc, ${natural(sql`w.wo_no`)}`);
   },
 
   /** What a job needs, what it has been given, and what could come back. */

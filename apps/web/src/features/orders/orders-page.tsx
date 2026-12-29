@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { orderService, type OrderPath } from '../../services/erp.service';
@@ -53,13 +54,11 @@ function OrdersPage({ path }: { path: OrderPath }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced, status]);
+  const table = useTable([debounced, status]);
   const params = {
-    page,
-    pageSize: 25,
+    ...table.params,
     search: debounced,
     ...(status === 'overdue' ? { overdue: true } : { status }),
   };
@@ -72,6 +71,7 @@ function OrdersPage({ path }: { path: OrderPath }) {
   const columns: Column<OrderListItem>[] = [
     {
       key: 'number',
+      sort: true,
       header: text.number,
       className: 'whitespace-nowrap',
       cell: (o) => (
@@ -84,9 +84,16 @@ function OrdersPage({ path }: { path: OrderPath }) {
         </Link>
       ),
     },
-    { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (o) => formatDay(o.orderDate) },
+    {
+      key: 'date',
+      sort: true,
+      header: 'Date',
+      className: 'whitespace-nowrap tabular-nums',
+      cell: (o) => formatDay(o.orderDate),
+    },
     {
       key: 'party',
+      sort: true,
       header: text.party,
       cell: (o) => (
         <>
@@ -95,15 +102,17 @@ function OrdersPage({ path }: { path: OrderPath }) {
         </>
       ),
     },
-    { key: 'reference', header: text.reference, hideBelow: 'lg', cell: (o) => o.reference ?? '—' },
+    { key: 'reference', sort: true, header: text.reference, hideBelow: 'lg', cell: (o) => o.reference ?? '—' },
     {
       key: 'pending',
+      sort: true,
       header: 'Items pending',
       className: 'text-right tabular-nums',
       cell: (o) => `${o.status === 'open' || o.status === 'partial' ? o.pendingLines : 0} of ${o.lines}`,
     },
     {
       key: 'due',
+      sort: true,
       header: 'Next due',
       className: 'whitespace-nowrap tabular-nums',
       cell: (o) => (
@@ -115,12 +124,13 @@ function OrdersPage({ path }: { path: OrderPath }) {
     },
     {
       key: 'value',
+      sort: true,
       header: 'Value (₹, before tax)',
       className: 'text-right tabular-nums',
       hideBelow: 'md',
       cell: (o) => formatMoney(o.value),
     },
-    { key: 'status', header: 'Status', cell: (o) => <OrderStatusBadge status={o.status} path={path} /> },
+    { key: 'status', sort: true, header: 'Status', cell: (o) => <OrderStatusBadge status={o.status} path={path} /> },
   ];
 
   return (
@@ -159,11 +169,12 @@ function OrdersPage({ path }: { path: OrderPath }) {
             rows={list.data?.data ?? []}
             rowKey={(o) => o.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             onRowClick={(o) => navigate(`/${path}/${o.id}`)}
             emptyState={<EmptyState title={debounced || status ? 'No orders match' : 'No orders yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {formOpen ? <Form onClose={() => setFormOpen(false)} /> : null}
     </div>

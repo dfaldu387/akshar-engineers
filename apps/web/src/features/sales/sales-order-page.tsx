@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Pencil, Trash2, Truck } from 'lucide-react';
+import { ClipboardList, Pencil, Printer, Trash2, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   dispatchSchema,
@@ -22,6 +23,7 @@ import { formatDay, formatMoney, formatNumber, shopToday } from '../../lib/forma
 import { salesService } from '../../services/erp.service';
 import { ExternalInvoiceDialog } from '../invoices/external-invoice-dialog';
 import { InfoGrid, OrderHeader, Section } from '../orders/order-parts';
+import { SalesOrderPrint } from '../orders/order-prints';
 import { TotalsList } from '../orders/line-items';
 import { StateBadge } from '../planning/planning-parts';
 import { WorkOrderFormDialog } from '../planning/work-order-form-dialog';
@@ -41,6 +43,13 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
   const canRaise = usePermission('planning.create');
   const canOpenJobs = usePermission('planning.view');
   const [editing, setEditing] = useState(false);
+  /** What prints: the shop's sales order, or for one printout the acceptance with rates sent to the customer. */
+  const [paper, setPaper] = useState<'order' | 'acceptance'>('order');
+  const printAcceptance = () => {
+    flushSync(() => setPaper('acceptance'));
+    window.addEventListener('afterprint', () => setPaper('order'), { once: true });
+    window.print();
+  };
   const [dispatching, setDispatching] = useState<SalesOrderLine | null>(null);
   const [raising, setRaising] = useState<SalesOrderLine | null>(null);
   const canInvoice = usePermission('invoices.create');
@@ -62,6 +71,7 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
   const columns: Column<SalesOrderLine>[] = [
     {
       key: 'part',
+      sort: (l) => l.partName,
       header: 'Part',
       cell: (l) => (
         <div className="min-w-44">
@@ -72,27 +82,49 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
     },
     {
       key: 'delivery',
+      sort: (l) => l.deliveryDate,
       header: 'Delivery',
       className: 'whitespace-nowrap tabular-nums',
       cell: (l) => formatDay(l.deliveryDate),
     },
-    { key: 'qty', header: 'Ordered', className: 'text-right tabular-nums', cell: (l) => formatNumber(l.qty) },
+    {
+      key: 'qty',
+      sort: (l) => l.qty,
+      header: 'Ordered',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatNumber(l.qty),
+    },
     {
       key: 'sent',
+      sort: (l) => l.dispatched,
       header: 'Dispatched',
       className: 'text-right tabular-nums',
       cell: (l) => formatNumber(l.dispatched),
     },
     {
       key: 'left',
+      sort: (l) => l.qty - l.dispatched,
       header: 'Balance',
       className: 'text-right font-semibold tabular-nums',
       cell: (l) => formatNumber(Math.max(0, l.qty - l.dispatched)),
     },
-    { key: 'rate', header: 'Rate', className: 'text-right tabular-nums', cell: (l) => formatMoney(l.rate) },
-    { key: 'amount', header: 'Amount', className: 'text-right tabular-nums', cell: (l) => formatMoney(l.qty * l.rate) },
+    {
+      key: 'rate',
+      sort: (l) => l.rate,
+      header: 'Rate',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatMoney(l.rate),
+    },
+    {
+      key: 'amount',
+      sort: (l) => l.qty * l.rate,
+      header: 'Amount',
+      className: 'text-right tabular-nums',
+      cell: (l) => formatMoney(l.qty * l.rate),
+    },
     {
       key: 'jobs',
+      sort: (l) => l.workOrders[0]?.woNo,
       header: 'Work order',
       cell: (l) => (
         <ul className="space-y-1">
@@ -141,15 +173,29 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
   const sentColumns: Column<Dispatch>[] = [
     {
       key: 'date',
+      sort: (d) => d.dispatchedOn,
       header: 'Date',
       className: 'whitespace-nowrap tabular-nums',
       cell: (d) => formatDay(d.dispatchedOn),
     },
-    { key: 'part', header: 'Part', cell: (d) => lineName(d.lineId) },
-    { key: 'qty', header: 'Qty', className: 'text-right tabular-nums', cell: (d) => formatNumber(d.qty) },
-    { key: 'kg', header: 'Weight (kg)', className: 'text-right tabular-nums', cell: (d) => d.weightKg ?? '—' },
+    { key: 'part', sort: (d) => lineName(d.lineId), header: 'Part', cell: (d) => lineName(d.lineId) },
+    {
+      key: 'qty',
+      sort: (d) => d.qty,
+      header: 'Qty',
+      className: 'text-right tabular-nums',
+      cell: (d) => formatNumber(d.qty),
+    },
+    {
+      key: 'kg',
+      sort: (d) => d.weightKg,
+      header: 'Weight (kg)',
+      className: 'text-right tabular-nums',
+      cell: (d) => d.weightKg ?? '—',
+    },
     {
       key: 'invoice',
+      sort: (d) => d.invoiceNo,
       header: 'Invoice No.',
       cell: (d) => (
         <span className="flex items-center gap-1 whitespace-nowrap">
@@ -170,6 +216,7 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
     },
     {
       key: 'note',
+      sort: (d) => d.workOrderNo ?? d.note,
       header: 'Note',
       cell: (d) => (d.workOrderNo ? `From work order ${d.workOrderNo}` : (d.note ?? '—')),
     },
@@ -195,7 +242,11 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
         subtitle={`${order.customer.name} · ${order.customer.code}`}
         status={order.status}
         onEdit={() => setEditing(true)}
-      />
+      >
+        <Button variant="outline" onClick={printAcceptance}>
+          <Printer aria-hidden="true" /> Order acceptance
+        </Button>
+      </OrderHeader>
       <Section title="Items">
         <DataTable caption="Items on this order" columns={columns} rows={order.lines} rowKey={(l) => l.id} />
         <TotalsList totals={order.totals} gstRate={order.gstRate} className="ml-auto w-72 border-t border-border p-4" />
@@ -216,9 +267,8 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
             ['Customer PO No.', order.poNo],
             ['PO date', formatDay(order.poDate)],
             ['Delivery terms', order.deliveryTerms],
-            ['GSTIN', order.customer.gstin],
-            ['Contact', [order.customer.contactPerson, order.customer.phone].filter(Boolean).join(' · ')],
-            ['Address', order.customer.address],
+            ['Payment terms', order.paymentTerms],
+            ['City', order.customer.city],
             ['Entered by', order.createdBy],
             ['Remarks', order.remarks],
           ]}
@@ -316,61 +366,68 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
         onConfirm={() => removing && remove.mutate(removing)}
       />
 
-      <PrintDocument title="Order Acceptance" formNo="F/MKT/08(00/01.06.18)">
-        <PrintHeading
-          party={order.customer}
-          details={[
-            ['Order No.', order.orderNo],
-            ['Order Date', formatDay(order.orderDate)],
-            ['PO No.', order.poNo],
-            ['PO Date', order.poDate && formatDay(order.poDate)],
-            ['Delivery Terms', order.deliveryTerms],
-          ]}
-        />
-        <PrintTable
-          rows={order.lines}
-          columns={[
-            { header: 'Sr.', cell: (_l, i) => i + 1 },
-            {
-              header: 'Product Name',
-              cell: (l) => (
-                <>
-                  {[l.partCode, l.partName].filter(Boolean).join('-')}
-                  {l.size ? <div>{l.size}</div> : null}
-                </>
-              ),
-            },
-            { header: 'Metal', cell: (l) => l.metal },
-            {
-              header: 'WO No.',
-              cell: (l) =>
-                l.workOrders
-                  .filter((w) => w.state !== 'cancelled')
-                  .map((w) => w.woNo)
-                  .join(', ') || '-',
-            },
-            { header: 'Delivery', cell: (l) => l.deliveryDate && formatDay(l.deliveryDate) },
-            { header: 'Qty', numeric: true, cell: (l) => formatNumber(l.qty) },
-            { header: 'Rate', numeric: true, cell: (l) => formatMoney(l.rate) },
-            { header: 'Amount', numeric: true, cell: (l) => formatMoney(l.qty * l.rate) },
-          ]}
-          footer={[
-            '',
-            'Total',
-            '',
-            '',
-            '',
-            formatNumber(order.lines.reduce((n, l) => n + l.qty, 0)),
-            '',
-            formatMoney(order.totals.subTotal),
-          ]}
-        />
-        <PrintTotals
-          words={rupeesInWords(order.totals.grandTotal)}
-          totals={<TotalsList totals={order.totals} gstRate={order.gstRate} />}
-          notes={[['Remarks', order.remarks]]}
-        />
-      </PrintDocument>
+      {paper === 'acceptance' ? (
+        <PrintDocument title="Order Acceptance" formNo="F/MKT/08(00/01.06.18)">
+          <PrintHeading
+            party={order.customer}
+            details={[
+              ['Order No.', order.orderNo],
+              ['Order Date', formatDay(order.orderDate)],
+              ['PO No.', order.poNo],
+              ['PO Date', order.poDate && formatDay(order.poDate)],
+              ['Delivery Terms', order.deliveryTerms],
+            ]}
+          />
+          <PrintTable
+            rows={order.lines}
+            columns={[
+              { header: 'Sr.', cell: (_l, i) => i + 1 },
+              {
+                header: 'Product Name',
+                cell: (l) => (
+                  <>
+                    {[l.partCode, l.partName].filter(Boolean).join('-')}
+                    {l.size ? <div>{l.size}</div> : null}
+                  </>
+                ),
+              },
+              { header: 'Metal', cell: (l) => l.metal },
+              {
+                header: 'WO No.',
+                cell: (l) =>
+                  l.workOrders
+                    .filter((w) => w.state !== 'cancelled')
+                    .map((w) => w.woNo)
+                    .join(', ') || '-',
+              },
+              { header: 'Delivery', cell: (l) => l.deliveryDate && formatDay(l.deliveryDate) },
+              { header: 'Qty', numeric: true, cell: (l) => formatNumber(l.qty) },
+              { header: 'Rate', numeric: true, cell: (l) => formatMoney(l.rate) },
+              { header: 'Amount', numeric: true, cell: (l) => formatMoney(l.qty * l.rate) },
+            ]}
+            footer={[
+              '',
+              'Total',
+              '',
+              '',
+              '',
+              formatNumber(order.lines.reduce((n, l) => n + l.qty, 0)),
+              '',
+              formatMoney(order.totals.subTotal),
+            ]}
+          />
+          <PrintTotals
+            words={rupeesInWords(order.totals.grandTotal)}
+            totals={<TotalsList totals={order.totals} gstRate={order.gstRate} />}
+            notes={[
+              ['Payment Terms', order.paymentTerms],
+              ['Remarks', order.remarks],
+            ]}
+          />
+        </PrintDocument>
+      ) : (
+        <SalesOrderPrint order={order} />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { productionService } from '../../services/erp.service';
 import { JobCardForm } from './job-card-form';
 import { JOB_CARD_COLUMNS, JOB_CARD_LABELS } from './job-card-parts';
@@ -23,14 +24,12 @@ export function JobCardsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [machineId, setMachineId] = useState('');
-  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced, status, machineId]);
+  const table = useTable([debounced, status, machineId]);
   const options = useQuery(PRODUCTION_OPTIONS);
   const params = {
-    page,
-    pageSize: 25,
+    ...table.params,
     search: debounced,
     ...(status ? { status } : {}),
     ...(machineId ? { machineId } : {}),
@@ -90,11 +89,12 @@ export function JobCardsPage() {
             rows={list.data?.data ?? []}
             rowKey={(c) => c.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             onRowClick={(c) => navigate(`/job-cards/${c.id}`)}
             emptyState={<EmptyState title={filtered ? 'No job cards match' : 'No job cards issued yet'} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {creating ? <JobCardForm onClose={() => setCreating(false)} /> : null}
     </div>

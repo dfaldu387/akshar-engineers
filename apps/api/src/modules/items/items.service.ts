@@ -1,12 +1,12 @@
 import type { Request } from 'express';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
-import type { Item, ItemInput, ItemListQuery } from '@akshar/shared';
+import { ITEM_TYPES, ITEM_TYPE_LABELS, type Item, type ItemInput, type ItemListQuery } from '@akshar/shared';
 import { db, withTransaction } from '../../database/db.js';
 import { items } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { matches } from '../../utils/query.js';
+import { natural, ranked, sortOrder, matches } from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 
 function toItem(row: typeof items.$inferSelect): Item {
@@ -14,6 +14,17 @@ function toItem(row: typeof items.$inferSelect): Item {
   return item;
 }
 const ORDER = [asc(sql`lower(${items.name})`), asc(items.metal), asc(items.size)];
+
+const TYPES_BY_LABEL = [...ITEM_TYPES].sort((a, b) => ITEM_TYPE_LABELS[a].localeCompare(ITEM_TYPE_LABELS[b]));
+const SORT = {
+  name: natural(items.name),
+  metal: natural(items.metal),
+  size: natural(items.size),
+  type: ranked(items.type, TYPES_BY_LABEL),
+  code: natural(items.code),
+  weight: sql`${items.rawWeight}`,
+  drawing: natural(items.drawingNo),
+};
 
 export const itemsService = {
   async list(q: ItemListQuery) {
@@ -34,7 +45,7 @@ export const itemsService = {
         .select()
         .from(items)
         .where(where)
-        .orderBy(...ORDER)
+        .orderBy(sortOrder(q, SORT, sql.join([...ORDER, sql`${items.id}`], sql`, `)))
         .limit(q.pageSize)
         .offset((q.page - 1) * q.pageSize),
       db.select({ n: count() }).from(items).where(where),

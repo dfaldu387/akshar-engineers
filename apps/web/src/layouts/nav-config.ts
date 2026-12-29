@@ -50,6 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
     startOpen: true,
     permissions: [],
     children: [
+      { id: 'customers', title: 'Customers', icon: Building2, to: '/customers', permissions: ['sales.view'] },
       { id: 'sales-orders', title: 'Sales Orders', icon: FileText, to: '/sales-orders', permissions: ['sales.view'] },
       {
         id: 'work-orders',
@@ -59,7 +60,6 @@ export const NAV_ITEMS: NavItem[] = [
         permissions: ['planning.view'],
       },
       { id: 'invoices', title: 'Tax Invoices', icon: IndianRupee, to: '/invoices', permissions: ['invoices.view'] },
-      { id: 'customers', title: 'Customers', icon: Building2, to: '/customers', permissions: ['sales.view'] },
     ],
   },
   {

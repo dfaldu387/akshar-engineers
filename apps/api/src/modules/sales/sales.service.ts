@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
+  ORDER_STATUSES,
   orderTotals,
   type Dispatch,
   type DispatchInput,
@@ -15,7 +16,17 @@ import { dispatches, salesOrderLines, salesOrders } from '../../database/schema.
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { SHOP_TODAY, fieldError, matches, nextNumber, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import {
+  natural,
+  ranked,
+  sortOrder,
+  SHOP_TODAY,
+  fieldError,
+  matches,
+  nextNumber,
+  refuseFutureDate,
+  rowsOf,
+} from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 import { findParty } from '../parties/parties.service.js';
 import { findStandings } from '../planning/work-order.query.js';
@@ -87,6 +98,18 @@ async function audit(tx: Tx, req: Request, action: string, id: string, metadata:
   );
 }
 
+/** Columns of the order list that can be sorted, by the names the page uses. */
+const ORDER_SORT = {
+  number: natural(sql`r.number`),
+  date: sql`r."orderDate"`,
+  party: natural(sql`r."partyName"`),
+  reference: natural(sql`r.reference`),
+  pending: sql`case when r.status in ('open', 'partial') then r."pendingLines" else 0 end`,
+  due: sql`r."dueDate"`,
+  value: sql`r.value`,
+  status: ranked(sql`r.status`, ORDER_STATUSES),
+};
+
 export const salesService = {
   async list(q: OrderListQuery) {
     const rows = await rowsOf<OrderListItem & { total: number }>(sql`
@@ -101,7 +124,7 @@ export const salesService = {
           and ${q.status ? sql`o.status = ${q.status}` : sql`true`}
           and ${q.overdue ? sql`o.status in ('open', 'partial') and o.due_date < ${SHOP_TODAY}` : sql`true`}
       ) r
-      order by r."orderDate" desc, r.created_at desc
+      order by ${sortOrder(q, ORDER_SORT, sql`r."orderDate" desc, r.created_at desc`)}
       limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
     const items = rows.map(({ total: _total, ...r }) => {
       delete (r as Record<string, unknown>).created_at;
@@ -115,7 +138,7 @@ export const salesService = {
       Omit<SalesOrderDetail, 'customer' | 'lines' | 'dispatches' | 'totals'> & { customerId: string }
     >(sql`
       select o.id, o.order_no as "orderNo", o.order_date::text as "orderDate", o.customer_id as "customerId",
-        o.po_no as "poNo", o.po_date::text as "poDate", o.delivery_terms as "deliveryTerms",
+        o.po_no as "poNo", o.po_date::text as "poDate", o.delivery_terms as "deliveryTerms", o.payment_terms as "paymentTerms",
         o.gst_rate::float8 as "gstRate", o.state_code as "stateCode", o.remarks, o.status, a.full_name as "createdBy"
       from (${SALES_ORDERS}) o left join admins a on a.id = o.created_by
       where o.id = ${id}`);

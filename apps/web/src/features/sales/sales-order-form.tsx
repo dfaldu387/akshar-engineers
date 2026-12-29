@@ -41,6 +41,7 @@ export function SalesOrderForm({ order, onClose }: { order?: SalesOrderDetail; o
     { name: 'poNo', label: 'Customer PO No.' },
     { name: 'poDate', label: 'PO date', type: 'date' },
     { name: 'deliveryTerms', label: 'Delivery terms' },
+    { name: 'paymentTerms', label: 'Payment terms', placeholder: 'Within 30 Days' },
     { name: 'gstRate', label: 'GST %', type: 'number', step: '0.01', required: true },
   ];
   return (
@@ -56,13 +57,14 @@ export function SalesOrderForm({ order, onClose }: { order?: SalesOrderDetail; o
               poNo: '',
               poDate: '',
               deliveryTerms: '',
+              paymentTerms: '',
               gstRate: 18,
               remarks: '',
               lines: [blankLine()],
             }
       }
       title={order ? `Edit sales order ${order.orderNo}` : 'New sales order'}
-      description="The same details as the Order Acceptance (F/MKT/08)."
+      description="The same details as the Sales Order (F/MKT/09)."
       submitLabel={order ? 'Save changes' : 'Save order'}
       size="xl"
       onClose={onClose}

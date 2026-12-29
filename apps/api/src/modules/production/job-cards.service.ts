@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { eq, sql } from 'drizzle-orm';
 import {
+  JOB_CARD_STATUSES,
   JOB_CARD_STAGES,
   financialYear,
   type JobCardDetail,
@@ -14,7 +15,16 @@ import { db, withTransaction, type Tx } from '../../database/db.js';
 import { jobCards, machines, workOrders, workOrderStages } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, nextNumber, rowsOf, type Executor } from '../../utils/query.js';
+import {
+  natural,
+  ranked,
+  sortOrder,
+  fieldError,
+  matches,
+  nextNumber,
+  rowsOf,
+  type Executor,
+} from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 import { CARDS, COLUMNS, findCard } from './job-cards.js';
 import { findLogs } from './production.service.js';
@@ -83,6 +93,17 @@ async function assertMachine(tx: Tx, machineId: string, keep?: string): Promise<
   if (!machine.isActive && machine.id !== keep) throw fieldError('machineId', 'This machine is not in use');
 }
 
+const SORT = {
+  no: natural(sql`j."cardNo"`),
+  job: natural(sql`j."woNo"`),
+  operation: natural(sql`j."stageName"`),
+  machine: natural(sql`j."machineCode"`),
+  operator: natural(sql`j."operatorName"`),
+  made: sql`j."madeQty"`,
+  rejected: sql`j."rejectedQty"`,
+  status: ranked(sql`j.status`, JOB_CARD_STATUSES),
+};
+
 export const jobCardsService = {
   async list(q: JobCardListQuery) {
     const where = sql`${matches(q.search, sql`j."cardNo"`, sql`j."woNo"`, sql`j."partName"`, sql`j."operatorName"`, sql`j."machineCode"`)}
@@ -91,7 +112,7 @@ export const jobCardsService = {
       and ${q.workOrderId ? sql`j."workOrderId" = ${q.workOrderId}` : sql`true`}`;
     const [items, [count]] = await Promise.all([
       rowsOf<JobCardListItem>(sql`select ${COLUMNS} from (${CARDS}) j where ${where}
-        order by j.created_at desc, j."cardNo" desc limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`),
+        order by ${sortOrder(q, SORT, sql`j.created_at desc, j."cardNo" desc`)} limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`),
       rowsOf<{ total: number }>(sql`select count(*)::int as total from (${CARDS}) j where ${where}`),
     ]);
     return { items, meta: paginationMeta(q.page, q.pageSize, count!.total) };

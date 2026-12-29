@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import {
+  JOB_STATES,
   STAGE_TYPES,
   defaultRejectionReason,
   nameRoute,
@@ -32,7 +33,7 @@ import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
 import { paginationMeta } from '../../utils/response.js';
-import { fieldError, shopToday } from '../../utils/query.js';
+import { natural, ranked, sortOrder, fieldError, shopToday } from '../../utils/query.js';
 import { assertLineOpen, syncWorkOrderDispatch } from '../sales/sales.service.js';
 import { findStandings } from './work-order.query.js';
 
@@ -98,6 +99,17 @@ const liveIssues = (workOrderId: string, executor: typeof db | Tx = db) =>
     .from(materialIssues)
     .where(and(eq(materialIssues.workOrderId, workOrderId), isNull(materialIssues.cancelledAt)))
     .orderBy(asc(materialIssues.issuedOn), asc(materialIssues.createdAt));
+
+const SORT = {
+  wo: natural(sql`j.wo_no`),
+  part: natural(sql`j.part_name`),
+  qty: sql`j.job_qty`,
+  stage: natural(sql`case when j.state <> 'cancelled' and j.stage_id is not null then j.stage_name end`),
+  days: sql`case when j.state <> 'cancelled' and j.stage_id is not null then j.days end`,
+  status: ranked(sql`j.state`, JOB_STATES),
+  progress: sql`j.stages_done::float8 / nullif(j.stages_total, 0)`,
+  delivery: sql`j.delivery_date`,
+};
 
 export const planningService = {
   async board(): Promise<PlanningBoard> {
@@ -171,7 +183,7 @@ export const planningService = {
     if (q.stage) where.push(sql`j.stage_type = ${q.stage} and j.state <> 'cancelled'`);
     const { items, total } = await findStandings({
       where: sql.join(where, sql` and `),
-      orderBy: sql`j.created_at desc, j.wo_no desc`,
+      orderBy: sortOrder(q, SORT, sql`j.created_at desc, j.wo_no desc`),
       limit: q.pageSize,
       offset: (q.page - 1) * q.pageSize,
     });

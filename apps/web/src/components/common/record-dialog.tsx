@@ -12,6 +12,8 @@ export interface FieldDef {
   label: string;
   type?: 'text' | 'number' | 'date' | 'time' | 'datetime-local' | 'email' | 'select' | 'textarea';
   options?: Array<{ value: string; label: string }>;
+  /** A last choice in the drop-down that opens a form instead of being selected. */
+  addNew?: { label: string; onPick: () => void };
   /** Free text with these offered as suggestions. */
   suggestions?: Array<{ value: string; label?: string }>;
   placeholder?: string;
@@ -20,6 +22,8 @@ export interface FieldDef {
   required?: boolean;
   wide?: boolean;
 }
+
+const ADD_NEW = '__add_new';
 
 export function FieldInput({
   def,
@@ -38,13 +42,18 @@ export function FieldInput({
   if (def.type === 'select') {
     // Controlled, because the options may arrive after the value has been set.
     return (
-      <Select {...props} value={String(form.watch(name) ?? '')}>
+      <Select
+        {...props}
+        value={String(form.watch(name) ?? '')}
+        onChange={(e) => (e.target.value === ADD_NEW ? def.addNew?.onPick() : void props.onChange(e))}
+      >
         {def.placeholder ? <option value="">{def.placeholder}</option> : null}
         {def.options?.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
+        {def.addNew ? <option value={ADD_NEW}>{def.addNew.label}</option> : null}
       </Select>
     );
   }
@@ -144,6 +153,8 @@ export function RecordDialog<Input>({
     defaultValues: formValues(defaults),
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
+    // A dialog opened from inside another form must not submit that form too.
+    event.stopPropagation();
     setFormError(null);
     void form.handleSubmit(async (values) => {
       try {

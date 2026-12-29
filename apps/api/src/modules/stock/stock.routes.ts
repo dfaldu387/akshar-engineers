@@ -94,6 +94,14 @@ materialIssuesRouter.use(asyncRoute(authenticate));
  *     responses:
  *       201: { description: Material issue }
  *       400: { $ref: '#/components/responses/ValidationError' }
+ * /material-issues/jobs:
+ *   get:
+ *     tags: [Stock]
+ *     summary: Work orders that can be given material, or that hold some to return
+ *     parameters:
+ *       - { name: kind, in: query, schema: { type: string, enum: [issue, return] } }
+ *     responses:
+ *       200: { description: Work orders }
  * /material-issues/job:
  *   get:
  *     tags: [Stock]
@@ -126,6 +134,14 @@ materialIssuesRouter.post(
   asyncRoute(async (req: Request, res: Response) =>
     sendOk(res, await stockService.createIssue(parse(materialIssueSchema, req.body), req), 201),
   ),
+);
+materialIssuesRouter.get(
+  '/jobs',
+  requirePermission('stock.view'),
+  asyncRoute(async (req: Request, res: Response) => {
+    const { kind } = parse(z.object({ kind: z.enum(['issue', 'return']).default('issue') }), req.query);
+    sendOk(res, await stockService.issueJobs(kind));
+  }),
 );
 materialIssuesRouter.get(
   '/job',

@@ -1,0 +1,1 @@
+ALTER TABLE "parties" ADD COLUMN "city" varchar(100);

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HOLD_REASONS, type JobState, type PlanningBoard, type WorkOrderListItem } from '@akshar/shared';
+import { HOLD_REASONS, JOB_STATES, type JobState, type PlanningBoard, type WorkOrderListItem } from '@akshar/shared';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { EmptyState } from '../../components/common/state-views';
 import { Badge, type BadgeProps } from '../../components/ui/badge';
@@ -113,6 +113,7 @@ export function DeliveryDate({ job }: { job: WorkOrderListItem }) {
 const COLUMNS: Column<WorkOrderListItem>[] = [
   {
     key: 'wo',
+    sort: (j) => j.woNo,
     header: 'WO No.',
     className: 'whitespace-nowrap',
     cell: (j) => (
@@ -127,6 +128,7 @@ const COLUMNS: Column<WorkOrderListItem>[] = [
   },
   {
     key: 'part',
+    sort: (j) => j.partName,
     header: 'Part',
     cell: (j) => (
       <div className="min-w-44">
@@ -140,6 +142,7 @@ const COLUMNS: Column<WorkOrderListItem>[] = [
   },
   {
     key: 'qty',
+    sort: (j) => j.jobQty,
     header: 'Job qty',
     className: 'text-right tabular-nums',
     hideBelow: 'md',
@@ -147,6 +150,7 @@ const COLUMNS: Column<WorkOrderListItem>[] = [
   },
   {
     key: 'stage',
+    sort: (j) => (j.state === 'cancelled' ? null : j.current?.name),
     header: 'Current stage',
     cell: (j) =>
       j.current && j.state !== 'cancelled' ? (
@@ -160,10 +164,26 @@ const COLUMNS: Column<WorkOrderListItem>[] = [
         <span className="text-muted-foreground">—</span>
       ),
   },
-  { key: 'days', header: 'Time in stage', cell: (j) => <DaysInStage job={j} /> },
-  { key: 'status', header: 'Status', cell: (j) => <StateBadge state={j.state} /> },
-  { key: 'progress', header: 'Progress', hideBelow: 'lg', cell: (j) => <RouteProgress job={j} /> },
-  { key: 'delivery', header: 'Delivery', cell: (j) => <DeliveryDate job={j} /> },
+  {
+    key: 'days',
+    sort: (j) => (j.state === 'cancelled' ? null : j.current?.days),
+    header: 'Time in stage',
+    cell: (j) => <DaysInStage job={j} />,
+  },
+  {
+    key: 'status',
+    sort: (j) => JOB_STATES.indexOf(j.state),
+    header: 'Status',
+    cell: (j) => <StateBadge state={j.state} />,
+  },
+  {
+    key: 'progress',
+    sort: (j) => j.stagesDone / j.stagesTotal,
+    header: 'Progress',
+    hideBelow: 'lg',
+    cell: (j) => <RouteProgress job={j} />,
+  },
+  { key: 'delivery', sort: (j) => j.deliveryDate, header: 'Delivery', cell: (j) => <DeliveryDate job={j} /> },
 ];
 
 export function JobsTable({
@@ -171,11 +191,13 @@ export function JobsTable({
   caption,
   isLoading,
   emptyState = <EmptyState title="No work orders" />,
+  sorting,
 }: {
   jobs: WorkOrderListItem[];
   caption: string;
   isLoading?: boolean;
   emptyState?: ReactNode;
+  sorting?: ComponentProps<typeof DataTable>['sorting'];
 }) {
   const navigate = useNavigate();
   return (
@@ -186,6 +208,7 @@ export function JobsTable({
       rowKey={(j) => j.id}
       isLoading={isLoading}
       emptyState={emptyState}
+      sorting={sorting}
       onRowClick={(j) => navigate(`/work-orders/${j.id}`)}
     />
   );

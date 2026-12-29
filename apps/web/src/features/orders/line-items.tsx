@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useFieldArray, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
 import { orderTotals, type Item } from '@akshar/shared';
@@ -33,6 +34,7 @@ export function LineItems({
   fromItem?: (item: Item) => FieldValues;
   madeHereOnly?: boolean;
 }) {
+  const titleId = useId();
   // `id` is the saved line's own id, so the array's React key goes under another name.
   const { fields, append, remove, update } = useFieldArray({ control: form.control, name: 'lines', keyName: 'key' });
   const lines = (form.watch('lines') ?? []) as FieldValues[];
@@ -46,8 +48,16 @@ export function LineItems({
   };
   const listError = errorAt(errors, 'lines') ?? errorAt(errors, 'lines.root');
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-2 font-heading text-sm font-semibold text-primary">{title}</legend>
+    <fieldset className="min-w-0" aria-labelledby={titleId}>
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <h3 id={titleId} className="font-heading text-sm font-semibold text-primary">
+          {title}
+        </h3>
+        <Button type="button" variant="outline" size="sm" onClick={() => append(blank(), { shouldFocus: false })}>
+          <Plus aria-hidden="true" /> Add item
+        </Button>
+        {fromItem ? <ItemPicker onPick={addSaved} madeHereOnly={madeHereOnly} /> : null}
+      </div>
       <div className="relative overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-muted/70 text-xs text-muted-foreground">
@@ -112,17 +122,11 @@ export function LineItems({
           </tbody>
         </table>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={() => append(blank(), { shouldFocus: false })}>
-          <Plus aria-hidden="true" /> Add item
-        </Button>
-        {fromItem ? <ItemPicker onPick={addSaved} madeHereOnly={madeHereOnly} /> : null}
-        {listError ? (
-          <p role="alert" className="text-xs font-medium text-destructive">
-            {listError}
-          </p>
-        ) : null}
-      </div>
+      {listError ? (
+        <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+          {listError}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

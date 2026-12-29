@@ -146,3 +146,97 @@
     break-inside: avoid;
   }
 }
+
+/* The company's own forms (components/common/paper-form.tsx): ruled boxes, no shading, no lines between items. */
+@media print {
+  .paper-form {
+    font-family: Verdana, 'DejaVu Sans', sans-serif;
+    font-size: 10.5px;
+  }
+  .paper-form dl {
+    font-size: inherit;
+  }
+  .paper-form h1,
+  .paper-form h2 {
+    font-family: inherit;
+  }
+  .paper-form .paper-spaced h1 {
+    letter-spacing: 0.28em;
+    word-spacing: 0.25em;
+  }
+  .paper-form .paper-band {
+    background: #0058a0;
+    color: #fff;
+    clip-path: polygon(7mm 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .paper-form .paper-box {
+    border-width: 1px;
+    border-style: solid;
+  }
+  .paper-form th {
+    background: none;
+    text-align: center;
+    vertical-align: middle;
+    padding: 5px 4px;
+  }
+  .paper-form .paper-items {
+    margin-top: -1px;
+  }
+  .paper-form .paper-items tbody td {
+    border-top: 0;
+    border-bottom: 0;
+    padding: 6px 4px;
+  }
+  .paper-form .paper-items .paper-fill td {
+    height: 100%;
+    padding: 0;
+  }
+  .paper-form .paper-items .paper-total td {
+    border-top: 1px solid;
+    border-bottom: 1px solid;
+    padding: 3px 4px;
+    font-weight: 700;
+  }
+  .paper-form .paper-pairs td {
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+    vertical-align: middle;
+  }
+  .paper-form .paper-pairs td + td {
+    border-left: 1px solid;
+  }
+  .paper-form .paper-sums td {
+    border: 0;
+    padding: 2px 4px;
+  }
+  .paper-form .paper-sums td:last-child {
+    text-align: right;
+  }
+  .route-card {
+    font-family: Calibri, Carlito, sans-serif;
+    /* Padding, not a margin: a margin would push the page's height onto an empty second sheet. */
+    padding-top: 10mm;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .route-card table {
+    table-layout: fixed;
+  }
+  .route-card td,
+  .route-card th {
+    height: 6.4mm;
+    border-width: 1.5px;
+    padding: 1px 3px;
+    font-weight: inherit;
+    vertical-align: middle;
+  }
+  .route-card .route-step td + td {
+    font-weight: 400;
+  }
+  .route-card h2 {
+    margin: 5mm 0 2mm 1mm;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}

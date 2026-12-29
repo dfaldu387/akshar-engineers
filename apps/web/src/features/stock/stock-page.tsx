@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PackageMinus, Plus } from 'lucide-react';
@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber, shopToday } from '../../lib/format';
 import { stockService } from '../../services/erp.service';
 import { MaterialIssueForm } from './material-issue-form';
@@ -23,11 +24,10 @@ export function StockPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [includeEmpty, setIncludeEmpty] = useState(false);
-  const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<'opening' | 'issue' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced, includeEmpty]);
-  const params = { page, pageSize: 25, search: debounced, includeEmpty };
+  const table = useTable([debounced, includeEmpty]);
+  const params = { ...table.params, search: debounced, includeEmpty };
   const list = useQuery({
     queryKey: ['stock', params],
     queryFn: () => stockService.list(params),
@@ -39,6 +39,7 @@ export function StockPage() {
   const columns: Column<StockLot>[] = [
     {
       key: 'material',
+      sort: true,
       header: 'Material',
       cell: (l) => (
         <div className="min-w-44">
@@ -53,11 +54,12 @@ export function StockPage() {
         </div>
       ),
     },
-    { key: 'metal', header: 'Metal', cell: (l) => l.metal },
-    { key: 'batch', header: 'Batch', cell: (l) => l.batchNo ?? '—' },
-    { key: 'heat', header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
+    { key: 'metal', sort: true, header: 'Metal', cell: (l) => l.metal },
+    { key: 'batch', sort: true, header: 'Batch', cell: (l) => l.batchNo ?? '—' },
+    { key: 'heat', sort: true, header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
     {
       key: 'source',
+      sort: true,
       header: 'Received',
       hideBelow: 'md',
       cell: (l) => (
@@ -71,12 +73,14 @@ export function StockPage() {
     },
     {
       key: 'kg',
+      sort: true,
       header: 'In stock (kg)',
       className: 'text-right font-semibold tabular-nums',
       cell: (l) => l.balanceKg?.toFixed(3) ?? '—',
     },
     {
       key: 'nos',
+      sort: true,
       header: 'In stock (nos)',
       className: 'text-right font-semibold tabular-nums',
       cell: (l) => (l.balanceNos === null ? '—' : formatNumber(l.balanceNos)),
@@ -85,6 +89,7 @@ export function StockPage() {
       ? [
           {
             key: 'value',
+            sort: true as const,
             header: 'Value (₹)',
             className: 'text-right tabular-nums',
             hideBelow: 'lg' as const,
@@ -148,6 +153,7 @@ export function StockPage() {
             rows={list.data?.data.items ?? []}
             rowKey={(l) => l.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             onRowClick={(l) => navigate(`/stock/${l.id}`)}
             emptyState={
               <EmptyState
@@ -157,7 +163,7 @@ export function StockPage() {
             }
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {dialog === 'issue' ? <MaterialIssueForm kind="issue" onClose={() => setDialog(null)} /> : null}
       {dialog === 'opening' ? <OpeningStockForm onClose={() => setDialog(null)} /> : null}

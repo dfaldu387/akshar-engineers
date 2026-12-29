@@ -33,26 +33,40 @@ export function StockLotPage() {
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
   const lot = query.data;
   const columns: Column<StockMove>[] = [
-    { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (m) => formatDay(m.date) },
-    { key: 'kind', header: 'Movement', cell: (m) => <span className="font-medium">{KINDS[m.kind]}</span> },
+    {
+      key: 'date',
+      sort: (m) => m.date,
+      header: 'Date',
+      className: 'whitespace-nowrap tabular-nums',
+      cell: (m) => formatDay(m.date),
+    },
+    {
+      key: 'kind',
+      sort: (m) => KINDS[m.kind],
+      header: 'Movement',
+      cell: (m) => <span className="font-medium">{KINDS[m.kind]}</span>,
+    },
     {
       key: 'reference',
+      sort: (m) => m.reference ?? m.workOrderNo,
       header: 'Reference',
       cell: (m) => [m.reference, m.workOrderNo].filter(Boolean).join(' · ') || '—',
     },
     {
       key: 'kg',
+      sort: (m) => m.kg,
       header: 'Kg',
       className: 'text-right tabular-nums',
       cell: (m) => signed(m.kind === 'count' && lot.balanceKg === null ? null : m.kg, 3),
     },
     {
       key: 'nos',
+      sort: (m) => m.nos,
       header: 'Nos',
       className: 'text-right tabular-nums',
       cell: (m) => signed(m.kind === 'count' && lot.balanceNos === null ? null : m.nos),
     },
-    { key: 'by', header: 'Entered by', cell: (m) => m.by ?? '—' },
+    { key: 'by', sort: (m) => m.by, header: 'Entered by', cell: (m) => m.by ?? '—' },
   ];
   return (
     <div className="space-y-3">

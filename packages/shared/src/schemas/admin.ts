@@ -22,12 +22,14 @@ const phoneSchema = z
 export const pageQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  /** A column the list can be sorted by. The API ignores names it does not know. */
+  sortBy: z.string().max(40).optional(),
+  sortDir: z.enum(['asc', 'desc']).optional(),
 });
+export type PageQuery = z.infer<typeof pageQuerySchema>;
 
 export const listQuerySchema = pageQuerySchema.extend({
   search: z.string().trim().max(100).optional().default(''),
-  sortBy: z.string().optional(),
-  sortDir: z.enum(['asc', 'desc']).optional().default('asc'),
 });
 
 export const profileUpdateSchema = z.object({

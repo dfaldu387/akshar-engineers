@@ -76,6 +76,7 @@ Optional sample work orders (marked `DEMO-`, plus two transcribed from real rout
 npm run db:seed-demo
 npm run db:seed-items               # Parts & Materials list from the client's documents (real data, also for live)
 npm run db:import-sheets -- "<folder>"  # checks the client's Excel data sheets; add --apply to save them (real data, also for live)
+npm run db:import-jobs               # checks jobs R-2140 and R-2971 from the client's PDFs; add -- --apply to save them (real data, also for live)
 npm run db:seed-demo-orders          # sales, purchase, stock and production samples; run after db:seed-demo
 npm run db:seed-demo -- --remove     # removes the DEMO- work orders with their log, plan and stock
 ```

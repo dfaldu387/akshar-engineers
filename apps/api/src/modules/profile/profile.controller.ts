@@ -47,8 +47,7 @@ export const profileController = {
   },
 
   async loginHistory(req: Request, res: Response) {
-    const { page, pageSize } = parse(pageQuerySchema, req.query);
-    const result = await profileService.loginHistory(req.auth!.adminId, page, pageSize);
+    const result = await profileService.loginHistory(req.auth!.adminId, parse(pageQuerySchema, req.query));
     sendOk(res, result.items, 200, result.meta);
   },
 

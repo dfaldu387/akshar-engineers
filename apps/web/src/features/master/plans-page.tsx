@@ -61,6 +61,7 @@ export function PlansPage() {
   const columns: Column<Plan>[] = [
     {
       key: 'name',
+      sort: (p) => p.name,
       header: 'Plan',
       cell: (p) => (
         <>
@@ -71,11 +72,12 @@ export function PlansPage() {
     },
     {
       key: 'price',
+      sort: (p) => p.price,
       header: 'Price',
       className: 'whitespace-nowrap tabular-nums',
       cell: (p) => planPrice(p) ?? 'Not shown',
     },
-    { key: 'users', header: 'Users', cell: (p) => userLimit(p.maxUsers) },
+    { key: 'users', sort: (p) => p.maxUsers ?? Infinity, header: 'Users', cell: (p) => userLimit(p.maxUsers) },
     { key: 'features', header: 'Included', hideBelow: 'md', cell: (p) => planFeatures(p).join(', ') || '—' },
     {
       key: 'edit',

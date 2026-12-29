@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { partyService, type PartyPath } from '../../services/erp.service';
 
 const TEXT = {
@@ -29,24 +30,35 @@ const TEXT = {
     one: 'customer',
     title: 'Customers',
     module: 'sales',
-    description: 'Codes, GST details and contacts used on sales orders',
+    description: 'Codes, states and cities used on sales orders',
+    search: 'Name, code or city',
   },
   suppliers: {
     one: 'supplier',
     title: 'Suppliers',
     module: 'purchase',
     description: 'External providers used on purchase orders',
+    search: 'Name, code or GSTIN',
   },
 };
 const STATES = Object.entries(GST_STATES).map(([value, label]) => ({ value, label: `${value} · ${label}` }));
 
+const SUPPLIER_CONTACT: FieldDef[] = [
+  { name: 'contactPerson', label: 'Contact person' },
+  { name: 'phone', label: 'Phone' },
+  { name: 'email', label: 'Email', type: 'email', wide: true },
+  { name: 'address', label: 'Address', type: 'textarea' },
+];
+
+/** Details a customer already has but the form does not show (GSTIN, phone, address) are sent back unchanged. */
 function PartyForm({ path, party, onClose }: { path: PartyPath; party: Party | null; onClose: () => void }) {
   const { one } = TEXT[path];
+  const isCustomer = path === 'customers';
   const homeState = useAuth().admin?.company.stateCode;
   const fields: FieldDef[] = [
     { name: 'name', label: 'Name', required: true, wide: true },
-    { name: 'code', label: `${path === 'customers' ? 'Customer' : 'Supplier'} code`, required: path === 'customers' },
-    { name: 'gstin', label: 'GSTIN' },
+    { name: 'code', label: `${isCustomer ? 'Customer' : 'Supplier'} code`, required: isCustomer, wide: isCustomer },
+    ...(isCustomer ? [] : [{ name: 'gstin', label: 'GSTIN' }]),
     {
       name: 'stateCode',
       label: 'State (place of supply)',
@@ -55,14 +67,11 @@ function PartyForm({ path, party, onClose }: { path: PartyPath; party: Party | n
       required: true,
       wide: true,
     },
-    { name: 'contactPerson', label: 'Contact person' },
-    { name: 'phone', label: 'Phone' },
-    { name: 'email', label: 'Email', type: 'email', wide: true },
-    { name: 'address', label: 'Address', type: 'textarea' },
+    ...(isCustomer ? [{ name: 'city', label: 'City', wide: true }] : SUPPLIER_CONTACT),
   ];
   return (
     <RecordDialog<PartyInput>
-      schema={path === 'customers' ? customerSchema : supplierSchema}
+      schema={isCustomer ? customerSchema : supplierSchema}
       defaults={
         party ??
         Object.assign(Object.fromEntries(fields.map((f) => [f.name, ''])), {
@@ -94,24 +103,53 @@ function PartyForm({ path, party, onClose }: { path: PartyPath; party: Party | n
   );
 }
 
+const STATE_COLUMN: Column<Party> = {
+  key: 'state',
+  sort: true,
+  header: 'State',
+  hideBelow: 'md',
+  cell: (p) => GST_STATES[p.stateCode],
+};
+const CUSTOMER_COLUMNS: Column<Party>[] = [
+  STATE_COLUMN,
+  { key: 'city', sort: true, header: 'City', cell: (p) => p.city ?? '—' },
+];
+const SUPPLIER_COLUMNS: Column<Party>[] = [
+  { key: 'gstin', sort: true, header: 'GSTIN', className: 'tabular-nums', cell: (p) => p.gstin ?? '—' },
+  STATE_COLUMN,
+  {
+    key: 'contact',
+    sort: true,
+    header: 'Contact',
+    hideBelow: 'md',
+    cell: (p) => [p.contactPerson, p.phone].filter(Boolean).join(' · ') || '—',
+  },
+];
+
 function PartiesPage({ path }: { path: PartyPath }) {
   const text = TEXT[path];
   const [search, setSearch] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Party | 'new' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced, includeInactive]);
-  const params = { page, pageSize: 25, search: debounced, includeInactive };
+  const table = useTable([debounced, includeInactive]);
+  const params = { ...table.params, search: debounced, includeInactive };
   const list = useQuery({
     queryKey: [path, params],
     queryFn: () => partyService.list(path, params),
     placeholderData: keepPreviousData,
   });
   const columns: Column<Party>[] = [
-    { key: 'code', header: 'Code', className: 'whitespace-nowrap font-semibold', cell: (p) => p.code ?? '—' },
+    {
+      key: 'code',
+      sort: true,
+      header: 'Code',
+      className: 'whitespace-nowrap font-semibold',
+      cell: (p) => p.code ?? '—',
+    },
     {
       key: 'name',
+      sort: true,
       header: 'Name',
       cell: (p) => (
         <span className="font-medium">
@@ -119,14 +157,7 @@ function PartiesPage({ path }: { path: PartyPath }) {
         </span>
       ),
     },
-    { key: 'gstin', header: 'GSTIN', className: 'tabular-nums', cell: (p) => p.gstin ?? '—' },
-    { key: 'state', header: 'State', hideBelow: 'md', cell: (p) => GST_STATES[p.stateCode] },
-    {
-      key: 'contact',
-      header: 'Contact',
-      hideBelow: 'md',
-      cell: (p) => [p.contactPerson, p.phone].filter(Boolean).join(' · ') || '—',
-    },
+    ...(path === 'customers' ? CUSTOMER_COLUMNS : SUPPLIER_COLUMNS),
     {
       key: 'edit',
       header: <span className="sr-only">Actions</span>,
@@ -155,12 +186,7 @@ function PartiesPage({ path }: { path: PartyPath }) {
       />
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Name, code or GSTIN"
-            label={`Search ${text.title}`}
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder={text.search} label={`Search ${text.title}`} />
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -180,10 +206,11 @@ function PartiesPage({ path }: { path: PartyPath }) {
             rows={list.data?.data ?? []}
             rowKey={(p) => p.id}
             isLoading={list.isPending}
+            sorting={table.sorting}
             emptyState={<EmptyState title={debounced ? `No ${text.one} matches` : `No ${path} yet`} />}
           />
         )}
-        {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+        {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
       {editing ? (
         <PartyForm path={path} party={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />

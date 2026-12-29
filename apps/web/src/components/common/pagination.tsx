@@ -1,18 +1,23 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PaginationMeta } from '@akshar/shared';
 import { Button } from '../ui/button';
+import { Select } from '../ui/input';
+import { PAGE_SIZES } from '../../hooks/use-table';
 import { formatNumber } from '../../lib/format';
 
 export function Pagination({
   meta,
   onPageChange,
+  onPageSizeChange,
 }: {
   meta: PaginationMeta | undefined;
   onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
 }) {
   if (!meta) return null;
   const start = meta.total === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
   const end = Math.min(meta.page * meta.pageSize, meta.total);
+  const sizes = [...new Set([...PAGE_SIZES, meta.pageSize])].sort((a, b) => a - b);
   return (
     <nav
       aria-label="Pagination"
@@ -25,7 +30,21 @@ export function Pagination({
         </span>{' '}
         of <span className="font-medium text-foreground">{formatNumber(meta.total)}</span>
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="mr-2 flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+          Rows per page
+          <Select
+            className="w-auto text-xs"
+            value={meta.pageSize}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+          >
+            {sizes.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </Select>
+        </label>
         <Button
           variant="outline"
           size="sm"

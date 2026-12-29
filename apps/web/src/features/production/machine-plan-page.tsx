@@ -3,13 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cog, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  MACHINE_PROCESSES,
   addMinutes,
   machinePlanSchema,
-  machineSchema,
   planMinutes,
   type Machine,
-  type MachineInput,
   type MachinePlanInput,
   type MachinePlanItem,
   type ProductionOptions,
@@ -28,7 +25,9 @@ import { Dialog, DialogBody, DialogContent, DialogHeader } from '../../component
 import { usePermission } from '../../hooks/use-auth';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { productionService } from '../../services/erp.service';
-import { PRODUCTION_OPTIONS, PROCESS_LABELS } from './production-log-page';
+import { PRODUCTION_OPTIONS } from './production-log-page';
+import { MachineForm } from './machine-form';
+import { PROCESS_LABELS, machineField, workOrderField } from './production-fields';
 
 const formatMoment = (local: string) => `${formatDay(local.slice(0, 10))} ${local.slice(11, 16)}`;
 
@@ -65,6 +64,7 @@ export function MachinePlanPage() {
   const columns: Column<MachinePlanItem>[] = [
     {
       key: 'job',
+      sort: (p) => p.woNo,
       header: 'Work order',
       cell: (p) => (
         <div className="min-w-40">
@@ -75,35 +75,57 @@ export function MachinePlanPage() {
         </div>
       ),
     },
-    { key: 'setup', header: 'Setup', cell: (p) => p.setup ?? '—' },
-    { key: 'qty', header: 'Qty', className: 'text-right tabular-nums', cell: (p) => formatNumber(p.qty) },
-    { key: 'made', header: 'Made', className: 'text-right tabular-nums', cell: (p) => formatNumber(p.producedQty) },
-    { key: 'cycle', header: 'Cycle (s)', className: 'text-right tabular-nums', cell: (p) => p.cycleTimeSec },
+    { key: 'setup', sort: (p) => p.setup, header: 'Setup', cell: (p) => p.setup ?? '—' },
+    {
+      key: 'qty',
+      sort: (p) => p.qty,
+      header: 'Qty',
+      className: 'text-right tabular-nums',
+      cell: (p) => formatNumber(p.qty),
+    },
+    {
+      key: 'made',
+      sort: (p) => p.producedQty,
+      header: 'Made',
+      className: 'text-right tabular-nums',
+      cell: (p) => formatNumber(p.producedQty),
+    },
+    {
+      key: 'cycle',
+      sort: (p) => p.cycleTimeSec,
+      header: 'Cycle (s)',
+      className: 'text-right tabular-nums',
+      cell: (p) => p.cycleTimeSec,
+    },
     {
       key: 'start',
+      sort: (p) => p.startAt,
       header: 'Start',
       className: 'whitespace-nowrap tabular-nums',
       cell: (p) => formatMoment(p.startAt),
     },
     {
       key: 'end',
+      sort: (p) => p.endAt,
       header: 'Expected end',
       className: 'whitespace-nowrap tabular-nums',
       cell: (p) => formatMoment(p.endAt),
     },
     {
       key: 'due',
+      sort: (p) => p.deliveryDate,
       header: 'Delivery',
       className: 'whitespace-nowrap tabular-nums',
       cell: (p) => formatDay(p.deliveryDate),
     },
     {
       key: 'flags',
+      sort: (p) => (p.isDone ? 3 : p.isLate ? 0 : p.overlaps ? 1 : 2),
       header: 'Status',
       cell: (p) => (
         <div className="flex flex-wrap gap-1">
           {p.isDone ? <Badge tone="success">Done</Badge> : null}
-          {p.overlaps ? <Badge tone="warning">Clashes with job above</Badge> : null}
+          {p.overlaps ? <Badge tone="warning">Clashes with earlier job</Badge> : null}
           {p.isLate ? <Badge tone="danger">After delivery date</Badge> : null}
           {!p.isDone && !p.overlaps && !p.isLate ? <Badge tone="primary">Planned</Badge> : null}
         </div>
@@ -269,6 +291,8 @@ function PlanDialog({
   freeAt: (machineId: string) => string;
   onClose: () => void;
 }) {
+  const canAddMachine = usePermission('production.edit');
+  const [addingMachine, setAddingMachine] = useState(false);
   const machines = (options?.machines ?? []).filter((m) => m.isActive || m.id === item?.machineId);
   return (
     <RecordDialog<MachinePlanInput>
@@ -311,25 +335,11 @@ function PlanDialog({
             <FieldGrid
               form={form}
               fields={[
-                {
-                  name: 'machineId',
-                  label: 'Machine',
-                  type: 'select',
-                  required: true,
-                  wide: true,
-                  placeholder: 'Choose a machine',
-                  options: machines.map((m) => ({ value: m.id, label: `${m.code} · ${PROCESS_LABELS[m.process]}` })),
-                },
-                {
-                  name: 'woNo',
-                  label: 'Work order',
-                  required: true,
-                  wide: true,
-                  suggestions: (options?.workOrders ?? []).map((w) => ({
-                    value: w.woNo,
-                    label: `${w.partName} · ${w.metal} · ${w.jobQty} pcs`,
-                  })),
-                },
+                { ...machineField(machines, canAddMachine ? () => setAddingMachine(true) : undefined), wide: true },
+                workOrderField(
+                  options?.workOrders.filter((w) => w.isOpen),
+                  item?.woNo,
+                ),
                 { name: 'setup', label: 'Setup' },
                 { name: 'qty', label: 'Quantity', type: 'number', required: true },
                 { name: 'cycleTimeSec', label: 'Cycle time (sec)', type: 'number', required: true },
@@ -344,6 +354,12 @@ function PlanDialog({
                 ? `Needs ${Math.floor(need / 60)} h ${need % 60} min. Expected to end ${formatMoment(addMinutes(v.startAt, need))}, running without a break.`
                 : 'Enter the quantity, cycle time and start to see the expected end.'}
             </p>
+            {addingMachine ? (
+              <MachineForm
+                onSaved={(m) => form.setValue('machineId', m.id, { shouldDirty: true, shouldValidate: true })}
+                onClose={() => setAddingMachine(false)}
+              />
+            ) : null}
           </div>
         );
       }}
@@ -355,42 +371,7 @@ function MachinesDialog({ machines, onClose }: { machines: Machine[]; onClose: (
   const [editing, setEditing] = useState<Machine | 'new' | null>(null);
   const machine = editing === 'new' ? null : editing;
   if (editing) {
-    return (
-      <RecordDialog<MachineInput>
-        schema={machineSchema}
-        defaults={machine ?? { code: '', process: 'turning', isActive: true }}
-        title={machine ? `Edit ${machine.code}` : 'New machine'}
-        submitLabel="Save machine"
-        size="sm"
-        onClose={() => setEditing(null)}
-        onSave={async (input) => {
-          await productionService.saveMachine(machine?.id ?? null, input);
-          toast.success(`${input.code} saved`);
-        }}
-      >
-        {(form) => (
-          <div className="space-y-3">
-            <FieldGrid
-              form={form}
-              fields={[
-                { name: 'code', label: 'Machine No.', required: true, wide: true },
-                {
-                  name: 'process',
-                  label: 'Process',
-                  type: 'select',
-                  required: true,
-                  wide: true,
-                  options: MACHINE_PROCESSES.map((p) => ({ value: p, label: PROCESS_LABELS[p] })),
-                },
-              ]}
-            />
-            <label className="flex w-fit items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-primary" {...form.register('isActive')} /> In use
-            </label>
-          </div>
-        )}
-      </RecordDialog>
-    );
+    return <MachineForm machine={machine} onClose={() => setEditing(null)} />;
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

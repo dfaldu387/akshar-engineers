@@ -18,19 +18,37 @@ import { cn } from '../../lib/utils';
 import { settingsService } from '../../services/settings.service';
 
 const PAYMENT_COLUMNS: Column<SubscriptionRecord>[] = [
-  { key: 'paid', header: 'Paid on', className: 'whitespace-nowrap', cell: (r) => formatDay(r.paidOn) },
-  { key: 'plan', header: 'Plan', className: 'font-medium', cell: (r) => r.planName },
+  {
+    key: 'paid',
+    sort: (r) => r.paidOn,
+    header: 'Paid on',
+    className: 'whitespace-nowrap',
+    cell: (r) => formatDay(r.paidOn),
+  },
+  { key: 'plan', sort: (r) => r.planName, header: 'Plan', className: 'font-medium', cell: (r) => r.planName },
   {
     key: 'period',
+    sort: (r) => r.periodFrom,
     header: 'Period',
     className: 'whitespace-nowrap',
     cell: (r) => `${formatDay(r.periodFrom)} to ${formatDay(r.periodTo)}`,
   },
-  { key: 'method', header: 'Paid by', cell: (r) => (r.method ? PAYMENT_METHODS[r.method] : '—') },
-  { key: 'reference', header: 'Reference', hideBelow: 'md', cell: (r) => r.reference ?? '—' },
-  { key: 'invoice', header: 'Invoice', cell: (r) => (r.invoice ? <InvoiceButton record={r} /> : '—') },
+  {
+    key: 'method',
+    sort: (r) => r.method,
+    header: 'Paid by',
+    cell: (r) => (r.method ? PAYMENT_METHODS[r.method] : '—'),
+  },
+  { key: 'reference', sort: (r) => r.reference, header: 'Reference', hideBelow: 'md', cell: (r) => r.reference ?? '—' },
+  {
+    key: 'invoice',
+    sort: (r) => r.invoice?.invoiceNo,
+    header: 'Invoice',
+    cell: (r) => (r.invoice ? <InvoiceButton record={r} /> : '—'),
+  },
   {
     key: 'amount',
+    sort: (r) => r.amount,
     header: 'Amount (₹)',
     className: 'text-right tabular-nums',
     cell: (r) => formatMoney(r.amount ?? 0),

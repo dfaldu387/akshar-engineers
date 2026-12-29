@@ -15,12 +15,15 @@ import {
 import { FilterDropdown } from '../../components/common/filter-dropdown';
 import { PageHeader } from '../../components/common/page-header';
 import { PrintDocument, PrintTable } from '../../components/common/print-document';
+import { Pagination } from '../../components/common/pagination';
+import { SortButton, ariaSort } from '../../components/common/sort-button';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { useAuth } from '../../hooks/use-auth';
-import { downloadCsv } from '../../lib/csv';
+import { useLocalRows } from '../../hooks/use-local-rows';
+import { downloadCsv, type CsvValue } from '../../lib/csv';
 import { formatDay, formatMoney, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { reportService } from '../../services/erp.service';
@@ -356,6 +359,10 @@ function Register<T>({
   );
 }
 
+/** Registers hold dates as DD-MM-YYYY text; compared year first they sort by day. */
+const sortable = (v: CsvValue) =>
+  typeof v === 'string' && /^\d\d-\d\d-\d{4}$/.test(v) ? v.split('-').reverse().join('-') : v;
+
 function ReportTable<T>({
   caption,
   columns,
@@ -367,6 +374,10 @@ function ReportTable<T>({
   rows: T[];
   actions?: ReactNode;
 }) {
+  const local = useLocalRows(rows, (header) => {
+    const column = columns.find((c) => c.header === header);
+    return column && ((r) => sortable(column.value(r)));
+  });
   return (
     <Card className="overflow-hidden">
       <div className="flex min-h-11 items-center justify-between gap-2 border-b border-border px-4 py-1.5">
@@ -385,15 +396,18 @@ function ReportTable<T>({
                   <th
                     key={c.header}
                     scope="col"
+                    aria-sort={ariaSort(local.sort, c.header)}
                     className={cn('whitespace-nowrap px-3 py-2 font-semibold', c.number && 'text-right')}
                   >
-                    {c.header}
+                    <SortButton by={c.header} sort={local.sort} onSort={local.onSort}>
+                      {c.header}
+                    </SortButton>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r, i) => (
+              {local.rows.map((r, i) => (
                 <tr key={i} className="hover:bg-muted/50">
                   {columns.map((c) => {
                     const text = show(c, c.value(r));
@@ -430,6 +444,7 @@ function ReportTable<T>({
           </table>
         </div>
       )}
+      {local.meta ? <Pagination meta={local.meta} {...local.paging} /> : null}
     </Card>
   );
 }

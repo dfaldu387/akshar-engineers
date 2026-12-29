@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
+  ORDER_STATUSES,
   financialYear,
   lineAmount,
   orderTotals,
@@ -20,7 +21,17 @@ import { goodsReceiptLines, goodsReceipts, purchaseOrderLines, purchaseOrders } 
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { SHOP_TODAY, fieldError, matches, nextNumber, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import {
+  natural,
+  ranked,
+  sortOrder,
+  SHOP_TODAY,
+  fieldError,
+  matches,
+  nextNumber,
+  refuseFutureDate,
+  rowsOf,
+} from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
 import { findParty } from '../parties/parties.service.js';
 import { assertReceiptUnused, stockFromReceipt } from '../stock/stock.service.js';
@@ -81,6 +92,28 @@ async function audit(
   );
 }
 
+/** Columns of each list that can be sorted, by the names the pages use. */
+const ORDER_SORT = {
+  number: natural(sql`o.po_no`),
+  date: sql`o.order_date`,
+  party: natural(sql`s.name`),
+  reference: natural(sql`o.reference`),
+  pending: sql`case when o.status in ('open', 'partial') then o.pending_lines else 0 end`,
+  due: sql`o.due_date`,
+  value: sql`o.value`,
+  status: ranked(sql`o.status`, ORDER_STATUSES),
+};
+const RECEIPT_SORT = {
+  no: natural(sql`h.grn_no`),
+  date: sql`h.grn_date`,
+  supplier: natural(sql`s.name`),
+  po: natural(sql`t.po_nos`),
+  challan: natural(sql`h.challan_no`),
+  invoice: natural(sql`h.invoice_no`),
+  nos: sql`t.nos`,
+  kg: sql`t.kg`,
+};
+
 export const purchaseService = {
   async list(q: OrderListQuery) {
     const rows = await rowsOf<OrderListItem & { total: number }>(sql`
@@ -92,7 +125,7 @@ export const purchaseService = {
       where ${matches(q.search, sql`o.po_no`, sql`s.name`, sql`o.reference`)}
         and ${q.status ? sql`o.status = ${q.status}` : sql`true`}
         and ${q.overdue ? sql`o.status in ('open', 'partial') and o.due_date < ${SHOP_TODAY}` : sql`true`}
-      order by o.order_date desc, o.created_at desc
+      order by ${sortOrder(q, ORDER_SORT, sql`o.order_date desc, o.created_at desc`)}
       limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
     return {
       items: rows.map(({ total: _total, ...r }) => r),
@@ -254,7 +287,7 @@ export const purchaseService = {
               or exists (select 1 from goods_receipt_lines g where g.receipt_id = h.id and ${matches(q.search, sql`g.heat_no`, sql`g.batch_no`)}))`
           : sql`true`
       }
-      order by h.grn_date desc, h.created_at desc
+      order by ${sortOrder(q, RECEIPT_SORT, sql`h.grn_date desc, h.created_at desc`)}
       limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`);
     return {
       items: rows.map(({ total: _total, ...r }) => r),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ReceiptText } from 'lucide-react';
@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { usePermission } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { invoiceService } from '../../services/erp.service';
@@ -72,12 +73,14 @@ function Waiting({ dispatches }: { dispatches: UnbilledDispatch[] }) {
   const columns: Column<UnbilledDispatch>[] = [
     {
       key: 'date',
+      sort: (d) => d.dispatchedOn,
       header: 'Dispatched',
       className: 'whitespace-nowrap tabular-nums',
       cell: (d) => formatDay(d.dispatchedOn),
     },
     {
       key: 'order',
+      sort: (d) => d.orderNo,
       header: 'Order',
       className: 'whitespace-nowrap',
       cell: (d) =>
@@ -91,6 +94,7 @@ function Waiting({ dispatches }: { dispatches: UnbilledDispatch[] }) {
     },
     {
       key: 'part',
+      sort: (d) => d.partName,
       header: 'Part',
       cell: (d) => (
         <div className="min-w-44">
@@ -99,10 +103,23 @@ function Waiting({ dispatches }: { dispatches: UnbilledDispatch[] }) {
         </div>
       ),
     },
-    { key: 'qty', header: 'Qty', className: 'text-right tabular-nums', cell: (d) => formatNumber(d.qty) },
-    { key: 'rate', header: 'Rate', className: 'text-right tabular-nums', cell: (d) => formatMoney(d.rate) },
+    {
+      key: 'qty',
+      sort: (d) => d.qty,
+      header: 'Qty',
+      className: 'text-right tabular-nums',
+      cell: (d) => formatNumber(d.qty),
+    },
+    {
+      key: 'rate',
+      sort: (d) => d.rate,
+      header: 'Rate',
+      className: 'text-right tabular-nums',
+      cell: (d) => formatMoney(d.rate),
+    },
     {
       key: 'amount',
+      sort: (d) => d.qty * d.rate,
       header: 'Amount',
       className: 'text-right tabular-nums',
       cell: (d) => formatMoney(d.qty * d.rate),
@@ -170,6 +187,7 @@ function Waiting({ dispatches }: { dispatches: UnbilledDispatch[] }) {
 const COLUMNS: Column<InvoiceListItem>[] = [
   {
     key: 'no',
+    sort: true,
     header: 'Invoice No.',
     className: 'whitespace-nowrap',
     cell: (i) => (
@@ -182,9 +200,16 @@ const COLUMNS: Column<InvoiceListItem>[] = [
       </Link>
     ),
   },
-  { key: 'date', header: 'Date', className: 'whitespace-nowrap tabular-nums', cell: (i) => formatDay(i.invoiceDate) },
+  {
+    key: 'date',
+    sort: true,
+    header: 'Date',
+    className: 'whitespace-nowrap tabular-nums',
+    cell: (i) => formatDay(i.invoiceDate),
+  },
   {
     key: 'customer',
+    sort: true,
     header: 'Customer',
     cell: (i) => (
       <span className="font-medium">
@@ -192,9 +217,10 @@ const COLUMNS: Column<InvoiceListItem>[] = [
       </span>
     ),
   },
-  { key: 'orders', header: 'Orders', cell: (i) => i.orderNos },
+  { key: 'orders', sort: true, header: 'Orders', cell: (i) => i.orderNos },
   {
     key: 'taxable',
+    sort: true,
     header: 'Taxable (₹)',
     className: 'text-right tabular-nums',
     hideBelow: 'md',
@@ -202,6 +228,7 @@ const COLUMNS: Column<InvoiceListItem>[] = [
   },
   {
     key: 'total',
+    sort: true,
     header: 'Total (₹)',
     className: 'text-right font-semibold tabular-nums',
     cell: (i) => formatMoney(i.grandTotal),
@@ -211,10 +238,9 @@ const COLUMNS: Column<InvoiceListItem>[] = [
 function InvoiceList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const debounced = useDebouncedValue(search.trim(), 300);
-  useEffect(() => setPage(1), [debounced]);
-  const params = { page, pageSize: 25, search: debounced };
+  const table = useTable([debounced]);
+  const params = { ...table.params, search: debounced };
   const list = useQuery({
     queryKey: ['invoices', params],
     queryFn: () => invoiceService.list(params),
@@ -239,11 +265,12 @@ function InvoiceList() {
           rows={list.data?.data ?? []}
           rowKey={(i) => i.id}
           isLoading={list.isPending}
+          sorting={table.sorting}
           onRowClick={(i) => navigate(`/invoices/${i.id}`)}
           emptyState={<EmptyState title={debounced ? 'No invoices match' : 'No invoices yet'} />}
         />
       )}
-      {list.data ? <Pagination meta={list.data.meta} onPageChange={setPage} /> : null}
+      {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
     </Card>
   );
 }

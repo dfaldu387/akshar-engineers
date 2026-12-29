@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import {
+  JOB_CARD_STAGES,
   addMinutes,
   logFigures,
   planMinutes,
@@ -17,7 +18,7 @@ import { machinePlans, machines, productionLogs, workOrders } from '../../databa
 import { logActivity } from '../../utils/audit.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import { SHOP_TODAY, fieldError, natural, ranked, refuseFutureDate, rowsOf } from '../../utils/query.js';
 import { openJobCards, startFromCard } from './job-cards.js';
 
 const toMachine = ({ createdAt: _createdAt, ...m }: typeof machines.$inferSelect): Machine => m;
@@ -67,10 +68,15 @@ export const productionService = {
     const [machineRows, jobs, operators, cards] = await Promise.all([
       db.select().from(machines).orderBy(asc(machines.code)),
       rowsOf<ProductionOptions['workOrders'][number]>(sql`
-        select w.wo_no as "woNo", w.part_name as "partName", w.metal, w.job_qty as "jobQty" from work_orders w
-        where w.cancelled_at is null
-          and exists (select 1 from work_order_stages s where s.work_order_id = w.id and s.status <> 'done')
-        order by w.wo_no`),
+        select w.wo_no as "woNo", w.part_name as "partName", w.metal, w.job_qty as "jobQty", t.open as "isOpen",
+          t.machine as "hasMachineWork"
+        from work_orders w cross join lateral (
+          select bool_or(s.status <> 'done') as open, max(s.completed_on) as finished,
+            bool_or(s.status <> 'done' and ${ranked(sql`s.type`, JOB_CARD_STAGES)} is not null) as machine
+          from work_order_stages s where s.work_order_id = w.id
+        ) t
+        where w.cancelled_at is null and (t.open or t.finished > ${SHOP_TODAY} - 60)
+        order by t.open desc, ${natural(sql`w.wo_no`)}`),
       rowsOf<{ name: string }>(sql`
         select distinct operator_name as name from production_logs
         where log_date > current_date - 180 order by 1 limit 200`),

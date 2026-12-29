@@ -47,15 +47,15 @@ export const checkGstin = (v: { gstin: string | null; stateCode: string }, ctx: 
   if (!GSTIN_PATTERN.test(v.gstin)) {
     ctx.addIssue({ code: 'custom', path: ['gstin'], message: 'Enter a valid 15-character GSTIN' });
   } else if (v.gstin.slice(0, 2) !== v.stateCode) {
-    ctx.addIssue({ code: 'custom', path: ['stateCode'], message: 'State does not match the GSTIN' });
+    ctx.addIssue({ code: 'custom', path: ['stateCode'], message: `State does not match the GSTIN ${v.gstin}` });
   }
 };
 /** Customers are known on the shop floor by their code, so it is required; suppliers go by name. */
 export const customerSchema = z
-  .object({ code: requiredText('Customer code', 40), ...partyFields })
+  .object({ code: requiredText('Customer code', 40), city: text(100), ...partyFields })
   .superRefine(checkGstin);
 export const supplierSchema = z.object({ code: text(40), ...partyFields }).superRefine(checkGstin);
-export type PartyInput = z.infer<typeof supplierSchema>;
+export type PartyInput = z.infer<typeof supplierSchema> & { city?: string | null };
 export const partyListQuerySchema = pageQuerySchema.extend({ search, includeInactive: flag });
 export type PartyListQuery = z.infer<typeof partyListQuerySchema>;
 
@@ -71,6 +71,7 @@ export const salesOrderSchema = z.object({
   poNo: text(60),
   poDate: optionalDate,
   deliveryTerms: text(200),
+  paymentTerms: text(120),
   gstRate,
   remarks: text(1000),
   lines: z

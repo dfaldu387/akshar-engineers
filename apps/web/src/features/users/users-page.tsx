@@ -19,13 +19,12 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTable } from '../../hooks/use-table';
 import { ApiError } from '../../lib/api';
 import { formatDate, formatRelative } from '../../lib/format';
 import { rolesService, type RoleListItem } from '../../services/roles.service';
 import { USERS_QUERY_KEY, usersService, type UserListParams } from '../../services/users.service';
 import { UserFormDialog } from './user-form-dialog';
-
-const PAGE_SIZE = 10;
 
 export function UsersPage() {
   const { admin, can } = useAuth();
@@ -34,7 +33,6 @@ export function UsersPage() {
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [status, setStatus] = useState<'' | 'active' | 'inactive'>('');
   const [roleId, setRoleId] = useState('');
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<AdminListItem | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<AdminListItem | null>(null);
@@ -50,7 +48,7 @@ export function UsersPage() {
     }
   }, [params, setParams, can]);
 
-  useEffect(() => setPage(1), [debouncedSearch, status, roleId]);
+  const table = useTable([debouncedSearch, status, roleId]);
 
   const roleOptions = useQuery({
     queryKey: ['roles', 'filter-options'],
@@ -59,13 +57,10 @@ export function UsersPage() {
   });
 
   const listParams: UserListParams = {
-    page,
-    pageSize: PAGE_SIZE,
+    ...table.params,
     search: debouncedSearch,
     status,
     roleId,
-    sortBy: 'createdAt',
-    sortDir: 'desc',
   };
   const users = useQuery({
     queryKey: [...USERS_QUERY_KEY, listParams],
@@ -153,6 +148,7 @@ export function UsersPage() {
   const columns: Column<AdminListItem>[] = [
     {
       key: 'user',
+      sort: true,
       header: 'Admin',
       cell: (u) => (
         <div className="flex min-w-0 items-center gap-3">
@@ -171,6 +167,7 @@ export function UsersPage() {
     },
     {
       key: 'roles',
+      sort: true,
       header: 'Roles',
       hideBelow: 'md',
       cell: (u) =>
@@ -186,9 +183,10 @@ export function UsersPage() {
           <span className="text-muted-foreground">No roles</span>
         ),
     },
-    { key: 'status', header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
+    { key: 'status', sort: true, header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
     {
       key: 'last',
+      sort: true,
       header: 'Last login',
       hideBelow: 'lg',
       className: 'whitespace-nowrap text-muted-foreground',
@@ -196,6 +194,7 @@ export function UsersPage() {
     },
     {
       key: 'created',
+      sort: true,
       header: 'Created',
       hideBelow: 'lg',
       className: 'whitespace-nowrap text-muted-foreground',
@@ -268,6 +267,7 @@ export function UsersPage() {
                 rows={users.data?.data ?? []}
                 isLoading={users.isPending}
                 rowKey={(u) => u.id}
+                sorting={table.sorting}
                 columns={columns}
                 emptyState={
                   <EmptyState
@@ -323,7 +323,7 @@ export function UsersPage() {
             </div>
           </>
         )}
-        {users.data?.meta ? <Pagination meta={{ ...users.data.meta, total }} onPageChange={setPage} /> : null}
+        {users.data?.meta ? <Pagination meta={{ ...users.data.meta, total }} {...table.paging} /> : null}
       </Card>
 
       {formOpen ? (

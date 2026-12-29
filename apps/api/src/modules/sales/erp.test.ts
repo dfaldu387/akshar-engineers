@@ -55,7 +55,16 @@ const paths = (res: { body: { error: { details?: Array<{ path: string }> } } }) 
   (res.body.error.details ?? []).map((d) => d.path);
 
 const customer = (over = {}): Promise<Party> =>
-  ok(sa.post('/api/v1/customers', { code: 'P1', name: 'Pneucon', gstin: '27AADCV7316G1Z9', stateCode: '27', ...over }));
+  ok(
+    sa.post('/api/v1/customers', {
+      code: 'P1',
+      name: 'Pneucon',
+      gstin: '27AADCV7316G1Z9',
+      stateCode: '27',
+      city: 'Thane',
+      ...over,
+    }),
+  );
 const supplier = (over = {}): Promise<Party> =>
   ok(sa.post('/api/v1/suppliers', { name: 'Prozen', gstin: '24AAOCP2031K1ZF', stateCode: '24', ...over }));
 
@@ -190,12 +199,84 @@ describe('sales, purchase, production and reports', () => {
       // The same firm may be both a customer and a supplier.
       await supplier({ name: 'Pneucon', gstin: null, stateCode: '27' });
     });
+    it('saves the city of a customer and finds it by city, not by details the page does not show', async () => {
+      const c = await customer();
+      expect(c.city).toBe('Thane');
+      expect((await sa.get('/api/v1/customers?search=thane')).body.data).toHaveLength(1);
+      expect((await sa.get('/api/v1/customers?search=27AADCV')).body.data).toHaveLength(0);
+      const kept = await ok<Party>(sa.put(`/api/v1/customers/${c.id}`, { ...c, city: 'Mumbai' }), 200);
+      expect(kept).toMatchObject({ city: 'Mumbai', gstin: '27AADCV7316G1Z9' });
+    });
     it('hides inactive ones from order forms but keeps them in the list on request', async () => {
       const c = await customer();
       await ok(sa.put(`/api/v1/customers/${c.id}`, { ...c, isActive: false }), 200);
       expect((await sa.get('/api/v1/customers/options')).body.data).toHaveLength(0);
       expect((await sa.get('/api/v1/customers')).body.data).toHaveLength(0);
       expect((await sa.get('/api/v1/customers?includeInactive=true')).body.data).toHaveLength(1);
+    });
+  });
+
+  describe('sorting lists by a column', () => {
+    const column = async (path: string, field: string) =>
+      ((await sa.get(path)).body.data as Array<Record<string, unknown>>).map((r) => r[field]);
+
+    it('counts document numbers as people do, both ways, and falls back to newest first', async () => {
+      const { supplier: s } = await purchaseOrder({ poNo: 'PO/26-27/154', orderDate: day(-9) });
+      for (const [poNo, back] of [
+        ['PO/26-27/8', -7],
+        ['PO/26-27/21', -8],
+      ] as const)
+        await ok(
+          sa.post('/api/v1/purchase-orders', {
+            supplierId: s.id,
+            poNo,
+            orderDate: day(back),
+            orderMode: 'po',
+            gstRate: 18,
+            lines: [BALL],
+          }),
+        );
+      const [a, b, c] = ['PO/26-27/8', 'PO/26-27/21', 'PO/26-27/154'];
+      const list = '/api/v1/purchase-orders';
+      expect(await column(`${list}?sortBy=number&sortDir=asc`, 'number')).toEqual([a, b, c]);
+      expect(await column(`${list}?sortBy=number&sortDir=desc`, 'number')).toEqual([c, b, a]);
+      expect(await column(`${list}?sortBy=number&pageSize=1&page=2`, 'number')).toEqual([b]);
+      expect(await column(`${list}?sortBy=toString`, 'number')).toEqual([a, b, c]);
+    });
+    it('keeps blanks last whichever way it sorts', async () => {
+      for (const [code, city] of [
+        ['A1', 'Thane'],
+        ['A2', ''],
+        ['A3', 'Rajkot'],
+      ])
+        await ok(sa.post('/api/v1/customers', { code, name: `Firm ${code}`, stateCode: '24', city }));
+      expect(await column('/api/v1/customers?sortBy=city&sortDir=asc', 'code')).toEqual(['A3', 'A1', 'A2']);
+      expect(await column('/api/v1/customers?sortBy=city&sortDir=desc', 'code')).toEqual(['A1', 'A3', 'A2']);
+    });
+    it('accepts every heading the pages offer', async () => {
+      const headings = {
+        'sales-orders': 'number date party reference pending due value status',
+        'purchase-orders': 'number date party reference pending due value status',
+        customers: 'code name state city',
+        suppliers: 'code name gstin state contact',
+        'goods-receipts': 'no date supplier po challan invoice nos kg',
+        invoices: 'no date customer orders taxable total',
+        items: 'name metal size type code weight drawing',
+        stock: 'material metal batch heat source kg nos value',
+        'material-issues': 'no date wo material kg nos',
+        'production/job-cards': 'no job operation machine operator made rejected status',
+        'work-orders': 'wo part qty stage days status progress delivery',
+        users: 'user roles status last created',
+        'profile/login-history': 'when result ip',
+      };
+      const failed: string[] = [];
+      for (const [path, keys] of Object.entries(headings))
+        for (const key of keys.split(' '))
+          for (const dir of ['asc', 'desc']) {
+            const res = await sa.get(`/api/v1/${path}?sortBy=${key}&sortDir=${dir}`);
+            if (res.status !== 200) failed.push(`${path} ${key}: ${res.status}`);
+          }
+      expect(failed).toEqual([]);
     });
   });
 
@@ -509,6 +590,25 @@ describe('sales, purchase, production and reports', () => {
     });
   });
 
+  it('offers open jobs, those with machine work left and those finished lately', async () => {
+    const wo = await workOrder({ route: ['turning', 'dispatch'] });
+    await workOrder({ woNo: 'R-10', route: ['inspection', 'dispatch'] });
+    const jobs = async () => {
+      const o: ProductionOptions = (await sa.get('/api/v1/production/options')).body.data;
+      return o.workOrders.map((w) => [w.woNo, w.isOpen, w.hasMachineWork]);
+    };
+    expect(await jobs()).toEqual([
+      ['R-1', true, true],
+      ['R-10', true, false],
+    ]);
+    await finish(wo, 0, 100);
+    await finish(wo, 1, 100);
+    expect(await jobs()).toEqual([
+      ['R-10', true, false],
+      ['R-1', false, false],
+    ]);
+  });
+
   describe('reports', () => {
     it('fills the order and purchase registers', async () => {
       const so = await salesOrder({ poNo: 'GR956' });
@@ -659,6 +759,10 @@ describe('sales, purchase, production and reports', () => {
       const wo = await workOrder({ rawWeight: 2 });
       const issue: MaterialIssueDetail = await ok(move('issue', lotId, 168, 75));
       expect(issue).toMatchObject({ issueNo: `MI/${FY}/1`, woNo: 'R-1', lines: [{ heatNo: '772', qtyKg: 168 }] });
+      const jobsFor = async (kind: string) =>
+        (await sa.get(`/api/v1/material-issues/jobs?kind=${kind}`)).body.data.map((w: { woNo: string }) => w.woNo);
+      await workOrder({ woNo: 'R-2' });
+      expect([await jobsFor('issue'), await jobsFor('return')]).toEqual([['R-1', 'R-2'], ['R-1']]);
       const back: MaterialIssueDetail = await ok(move('return', lotId, 11.2, 5));
       expect((await lots()).totals).toMatchObject({ kg: 67.2, nos: 30, value: 27216 });
 
@@ -782,7 +886,7 @@ describe('sales, purchase, production and reports', () => {
       const invoice: InvoiceDetail = await ok(bill(open, { vehicleNo: 'gj03ab1234' }));
       expect(invoice).toMatchObject({
         invoiceNo: `INV/${FY}/1`,
-        billTo: { name: 'Pneucon', stateCode: '27' },
+        billTo: { name: 'Pneucon', stateCode: '27', address: 'Thane' },
         vehicleNo: 'GJ03AB1234',
         totals: { subTotal: 13300, igst: 2394, cgst: 0, grandTotal: 15694 },
       });

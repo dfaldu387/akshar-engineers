@@ -1,6 +1,7 @@
 import type { Request } from 'express';
-import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
-import type { ChangePasswordInput, PaginationMeta, ProfileUpdateInput, SessionItem } from '@akshar/shared';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import type { ChangePasswordInput, PageQuery, PaginationMeta, ProfileUpdateInput, SessionItem } from '@akshar/shared';
+import { natural, sortOrder } from '../../utils/query.js';
 import { db, withTransaction } from '../../database/db.js';
 import { admins, loginAttempts } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
@@ -179,7 +180,8 @@ export const profileService = {
     });
   },
 
-  async loginHistory(adminId: string, page: number, pageSize: number) {
+  async loginHistory(adminId: string, q: PageQuery) {
+    const { page, pageSize } = q;
     const me = await requireAdmin(adminId);
     const where = or(eq(loginAttempts.adminId, adminId), eq(loginAttempts.email, me.email));
     const [{ total }] = await db
@@ -190,7 +192,17 @@ export const profileService = {
       .select()
       .from(loginAttempts)
       .where(where)
-      .orderBy(desc(loginAttempts.createdAt))
+      .orderBy(
+        sortOrder(
+          q,
+          {
+            when: sql`${loginAttempts.createdAt}`,
+            result: sql`${loginAttempts.success}`,
+            ip: natural(loginAttempts.ipAddress),
+          },
+          sql`${loginAttempts.createdAt} desc`,
+        ),
+      )
       .limit(pageSize)
       .offset((page - 1) * pageSize);
     const meta: PaginationMeta = paginationMeta(page, pageSize, Number(total));
