@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { UserPlus, X } from 'lucide-react';
-import type { ChatConversationDetail, ChatNotifyLevel } from '@akshar/shared';
+import type { ChatConversationDetail, ChatNotifyLevel, ChatRecordType } from '@akshar/shared';
 import { ConfirmDialog } from '../../components/common/confirm-dialog';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
@@ -22,6 +22,12 @@ const NOTIFY: Record<ChatNotifyLevel, string> = {
   all: 'Every new message',
   mentions: 'Only when I am mentioned',
   none: 'Nothing (muted)',
+};
+
+const WHO_READS: Record<ChatRecordType, string> = {
+  sales_order: 'Everyone who may see sales orders',
+  work_order: 'Everyone who may see work orders',
+  day_end: 'Everyone who may see the reports',
 };
 
 type Asking = { title: string; text: string; label: string; act: () => Promise<unknown>; leaves?: boolean };
@@ -93,7 +99,9 @@ function Cards({ kind, id, empty }: { kind: 'pins' | 'files'; id: string; empty:
 function useManages(detail: ChatConversationDetail): boolean {
   const chat = useChat();
   const { can } = useAuth();
-  return detail.kind === 'channel' && !detail.isGeneral && (detail.createdBy === chat.meId || can('chat.edit'));
+  // The system names the channels it keeps, and everyone who may see the order stays in them.
+  if (detail.isGeneral || detail.record) return false;
+  return detail.kind === 'channel' && (detail.createdBy === chat.meId || can('chat.edit'));
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -121,7 +129,11 @@ function About({ detail }: { detail: ChatConversationDetail }) {
           <Row label="Topic">{detail.topic ?? 'No topic'}</Row>
           <Row label="Description">{detail.description ?? 'No description'}</Row>
           <Row label="Who can read it">
-            {detail.isPrivate ? 'Only its members, whatever the role of others' : 'Everyone who uses the chat'}
+            {detail.isPrivate
+              ? 'Only its members, whatever the role of others'
+              : detail.record
+                ? WHO_READS[detail.record.type]
+                : 'Everyone who uses the chat'}
           </Row>
           <Row label="Created">
             {formatDate(detail.createdAt)}
@@ -155,7 +167,7 @@ function About({ detail }: { detail: ChatConversationDetail }) {
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        {isChannel && detail.isMember && !detail.isGeneral ? (
+        {isChannel && detail.isMember && !detail.isGeneral && !detail.record ? (
           <Button
             variant="outline"
             size="sm"
@@ -247,7 +259,7 @@ function Members({ detail }: { detail: ChatConversationDetail }) {
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
   return (
     <div className="p-2">
-      {detail.kind === 'channel' && detail.isMember && !detail.isArchived ? (
+      {detail.kind === 'channel' && detail.isMember && !detail.isArchived && !detail.record ? (
         <Button variant="outline" size="sm" className="mb-2 ml-2 mt-1" onClick={() => setAdding(true)}>
           <UserPlus aria-hidden="true" /> Add people
         </Button>

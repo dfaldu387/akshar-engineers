@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   Compass,
   Hash,
-  Lock,
   MessagesSquare,
   Search,
   type LucideIcon,
@@ -22,7 +21,7 @@ import { chatService, type ChatSearch } from '../../services/chat.service';
 import { attempt, useChatActions } from './chat-actions';
 import { conversationTitle, messagePath, useChat } from './chat-context';
 import { NewChannelDialog } from './chat-dialogs';
-import { dayAndTime, PanelHeader } from './chat-parts';
+import { ConversationIcon, dayAndTime, PanelHeader } from './chat-parts';
 import { MessageCard } from './message-item';
 import { MessageText } from './message-text';
 
@@ -263,11 +262,7 @@ export function ChannelsView() {
       <List query={shown} empty={<EmptyState icon={Hash} title="No channel matches" />}>
         {(c) => (
           <div key={c.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5">
-            {c.isPrivate ? (
-              <Lock className="size-4 shrink-0" aria-label="Private" />
-            ) : (
-              <Hash className="size-4 shrink-0" aria-hidden="true" />
-            )}
+            <ConversationIcon conversation={{ ...c, kind: 'channel', others: [] }} />
             <div className="min-w-0 flex-1">
               <Link to={`/chat/${c.id}`} className="font-medium hover:text-primary hover:underline">
                 {c.name}

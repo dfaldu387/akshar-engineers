@@ -6,10 +6,10 @@ import { ErrorState, LoadingSkeleton } from '../../components/common/state-views
 import { Button } from '../../components/ui/button';
 import { chatService } from '../../services/chat.service';
 import { attempt } from './chat-actions';
-import { conversationTitle, useChat } from './chat-context';
+import { canWriteIn, conversationTitle, useChat } from './chat-context';
 import { PanelHeader } from './chat-parts';
 import { Composer } from './composer';
-import { isGrouped, warnOutsiders } from './conversation';
+import { isGrouped, OUTSIDE_MS, warnOutsiders } from './conversation';
 import { MessageItem } from './message-item';
 import { TypingLine } from './typing-line';
 
@@ -25,11 +25,16 @@ export function ThreadPanel({
   const chat = useChat();
   const queryClient = useQueryClient();
   const key = ['chat', 'thread', rootId];
-  const thread = useQuery({ queryKey: key, queryFn: () => chatService.thread(rootId), staleTime: 0 });
+  const thread = useQuery({
+    queryKey: key,
+    queryFn: () => chatService.thread(rootId),
+    staleTime: 0,
+    refetchInterval: detail.isMember ? false : OUTSIDE_MS,
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const [broadcast, setBroadcast] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const canWrite = detail.isMember && !detail.isArchived;
+  const canWrite = canWriteIn(detail);
   const last = thread.data?.replies.at(-1);
   const lastSeq = last?.seq ?? 0;
   const lastId = last?.id;
@@ -127,7 +132,7 @@ export function ThreadPanel({
               const sent = await chatService.send(detail.id, { ...message, parentId: rootId, broadcast });
               if (message.sendAt) return;
               chat.receive(sent);
-              warnOutsiders(chat, sent.body, detail.memberIds);
+              warnOutsiders(chat, sent.body, [...detail.memberIds, ...sent.mentions]);
               setBroadcast(false);
               if (!following) void reload();
             }}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AtSign,
   Bookmark,
@@ -22,7 +22,7 @@ import { useAuth } from '../../hooks/use-auth';
 import { cn } from '../../lib/utils';
 import { chatService } from '../../services/chat.service';
 import { attempt } from './chat-actions';
-import { conversationTitle, useChat } from './chat-context';
+import { conversationTitle, useChat, waitingIn } from './chat-context';
 import { NewChannelDialog, NewMessageDialog, PreferencesDialog } from './chat-dialogs';
 import { ConversationIcon, PresenceDot } from './chat-parts';
 import { useHuddle } from './huddle-context';
@@ -36,6 +36,8 @@ const rowState = ({ isActive }: { isActive: boolean }) =>
       ? 'bg-accent font-medium text-accent-foreground'
       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
   );
+
+const MAX_ORDERS = 8;
 
 function Count({ n, quiet = false }: { n: number; quiet?: boolean }) {
   if (n === 0) return null;
@@ -74,9 +76,9 @@ function ConversationRow({ conversation: c }: { conversation: ChatConversation }
           </span>
         ) : null}
         {c.unread > 0 ? <span className="sr-only">{c.unread} unread</span> : null}
-        {muted ? null : <Count n={c.kind === 'dm' ? c.unread : c.mentions} />}
+        <Count n={waitingIn(c)} />
       </NavLink>
-      {c.kind === 'dm' && c.unread === 0 ? (
+      {(c.kind === 'dm' || c.record?.id) && c.unread === 0 ? (
         <button
           type="button"
           aria-label={`Remove ${title} from the list`}
@@ -114,6 +116,28 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
+/** The chats of orders, latest first. There can be hundreds, so only the busy ones are shown at once. */
+function Orders({ list }: { list: ChatConversation[] }) {
+  const { pathname } = useLocation();
+  const [all, setAll] = useState(false);
+  const sorted = [...list].sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
+  const shown = sorted.filter((c, i) => all || i < MAX_ORDERS || c.unread > 0 || pathname.endsWith(c.id));
+  return (
+    <Section title="Orders">
+      {shown.map((c) => (
+        <ConversationRow key={c.id} conversation={c} />
+      ))}
+      {all || shown.length < sorted.length ? (
+        <li>
+          <button type="button" className={rowState({ isActive: false })} onClick={() => setAll(!all)}>
+            {all ? 'Show fewer' : `Show all ${sorted.length}`}
+          </button>
+        </li>
+      ) : null}
+    </Section>
+  );
+}
+
 export function ChatSidebar({ className }: { className?: string }) {
   const chat = useChat();
   const { can } = useAuth();
@@ -125,7 +149,8 @@ export function ChatSidebar({ className }: { className?: string }) {
   const me = chat.users.get(chat.meId);
   const list = home.conversations.filter((c) => !c.hidden);
   const starred = list.filter((c) => c.starred);
-  const channels = list.filter((c) => !c.starred && c.kind === 'channel');
+  const orders = list.filter((c) => !c.starred && c.record?.id);
+  const channels = list.filter((c) => !c.starred && c.kind === 'channel' && !c.record?.id);
   const direct = list.filter((c) => !c.starred && c.kind === 'dm');
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -201,6 +226,7 @@ export function ChatSidebar({ className }: { className?: string }) {
             <ConversationRow key={c.id} conversation={c} />
           ))}
         </Section>
+        {orders.length > 0 ? <Orders list={orders} /> : null}
         <Section title="Direct messages" action={add('New direct message', () => setDialog('message'))}>
           {direct.map((c) => (
             <ConversationRow key={c.id} conversation={c} />

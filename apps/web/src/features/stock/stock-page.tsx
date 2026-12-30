@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber, shopToday } from '../../lib/format';
 import { stockService } from '../../services/erp.service';
@@ -22,7 +23,7 @@ import { MaterialIssueForm } from './material-issue-form';
 
 export function StockPage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [includeEmpty, setIncludeEmpty] = useState(false);
   const [dialog, setDialog] = useState<'opening' | 'issue' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);

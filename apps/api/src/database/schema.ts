@@ -1,4 +1,4 @@
-import type { ItemType, MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
+import type { ChatRecordType, ItemType, MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -864,6 +864,10 @@ export const chatChannels = pgTable(
     description: varchar('description', { length: 500 }),
     isPrivate: boolean('is_private').notNull().default(false),
     isGeneral: boolean('is_general').notNull().default(false),
+    /** Set on channels the system keeps: one per sales order and work order, and the day-end reports. */
+    recordType: varchar('record_type', { length: 12 }).$type<ChatRecordType>(),
+    /** The order it belongs to. Null for the day-end channel. */
+    recordId: uuid('record_id'),
     createdBy: uuid('created_by').references(() => admins.id, { onDelete: 'set null' }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
@@ -875,6 +879,10 @@ export const chatChannels = pgTable(
     uniqueIndex('chat_channels_general_uidx')
       .on(t.isGeneral)
       .where(sql`${t.isGeneral}`),
+    uniqueIndex('chat_channels_record_uidx').on(t.recordType, t.recordId),
+    uniqueIndex('chat_channels_record_single_uidx')
+      .on(t.recordType)
+      .where(sql`${t.recordType} is not null and ${t.recordId} is null`),
     check('chat_channels_kind_chk', sql`(${t.kind} = 'channel') = (${t.name} is not null)`),
   ],
 );
@@ -1021,7 +1029,46 @@ export const chatProfiles = pgTable('chat_profiles', {
   isAway: boolean('is_away').notNull().default(false),
 });
 
+/** One row at most: when the day-end report goes out. Without a row the defaults apply. */
+export const dayEndSettings = pgTable(
+  'day_end_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    isEnabled: boolean('is_enabled').notNull(),
+    sendAt: time('send_at').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('day_end_settings_single_chk', sql`${t.id} = 1`)],
+);
+
+/** The days whose report went out by itself, so that a restart never sends one twice. */
+export const dayEndReports = pgTable('day_end_reports', {
+  reportDate: date('report_date').primaryKey(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Keys for AI programs (MCP). A key reads what its owner may see, and can change nothing. */
+export const apiTokens = pgTable(
+  'api_tokens',
+  {
+    id: id(),
+    adminId: byAdmin(),
+    name: varchar('name', { length: 60 }).notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    /** The last characters, to tell keys apart. */
+    hint: varchar('hint', { length: 8 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('api_tokens_admin_idx').on(t.adminId)],
+);
+
 export const schema = {
+  dayEndSettings,
+  dayEndReports,
+  apiTokens,
   chatChannels,
   chatMembers,
   chatMessages,

@@ -99,6 +99,13 @@
   }
 }
 
+/* The chat of an order lies over the right side (features/chat/order-chat.tsx). The page moves aside for it. */
+@media screen and (min-width: 1024px) {
+  #main:has(.order-chat) {
+    padding-right: 27.25rem;
+  }
+}
+
 /* Paper version of a page (components/common/print-document.tsx). Hidden on screen; on paper it
    replaces everything else, always in black on white whatever the theme. */
 .print-document {

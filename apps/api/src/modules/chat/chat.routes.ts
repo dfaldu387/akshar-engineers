@@ -1,5 +1,7 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import {
+  CHAT_RECORD_PERMISSIONS,
+  chatOrderSchema,
   chatChannelSchema,
   chatChannelUpdateSchema,
   chatDirectSchema,
@@ -23,15 +25,17 @@ import {
   chatTypingSchema,
 } from '@akshar/shared';
 import { authenticate } from '../../middleware/authenticate.js';
-import { requirePermission } from '../../middleware/authorize.js';
+import { actorHas, requirePermission } from '../../middleware/authorize.js';
 import { chatRateLimit } from '../../middleware/rate-limit.js';
 import { parse } from '../../middleware/validate.js';
 import { asyncRoute } from '../../utils/async.js';
+import { errors } from '../../utils/errors.js';
 import { uuidParam } from '../../utils/query.js';
 import { sendOk } from '../../utils/response.js';
 import { chatUpload, filesService } from './chat.files.js';
 import { huddlesService as huddles } from './chat.huddles.js';
 import { messagesService as messages } from './chat.messages.js';
+import { orderChannels } from './chat.records.js';
 import { chatService as chat } from './chat.service.js';
 
 /**
@@ -97,6 +101,20 @@ import { chatService as chat } from './chat.service.js';
  *     summary: Search messages and file names in the conversations the reader may see
  *     responses:
  *       200: { description: Messages, newest first }
+ * /chat/orders/{type}/{id}:
+ *   get:
+ *     tags: [Chat]
+ *     summary: The channel of a sales order or work order, with how many messages it has
+ *     parameters:
+ *       - { name: type, in: path, required: true, schema: { type: string, enum: [sales_order, work_order] } }
+ *       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Channel }
+ *   post:
+ *     tags: [Chat]
+ *     summary: Opens that channel, making it for an order from before orders had one
+ *     responses:
+ *       200: { description: Channel id }
  */
 export const chatRouter = Router();
 chatRouter.use(asyncRoute(authenticate), requirePermission('chat.view'), chatRateLimit);
@@ -121,6 +139,27 @@ chatRouter.put(
 chatRouter.patch(
   '/me',
   route((req) => chat.setProfile(me(req), parse(chatProfileSchema, req.body))),
+);
+
+/** The permission of the order itself is needed too. */
+const orderOf = (req: Request) => {
+  const order = parse(chatOrderSchema, req.params);
+  if (!actorHas(req, CHAT_RECORD_PERMISSIONS[order.type])) throw errors.forbidden();
+  return order;
+};
+chatRouter.get(
+  '/orders/:type/:id',
+  route((req) => {
+    const { type, id } = orderOf(req);
+    return orderChannels.status(me(req), type, id);
+  }),
+);
+chatRouter.post(
+  '/orders/:type/:id',
+  route((req) => {
+    const { type, id } = orderOf(req);
+    return orderChannels.open(me(req), type, id);
+  }),
 );
 
 chatRouter.get(

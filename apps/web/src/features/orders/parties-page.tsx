@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { partyService, type PartyPath } from '../../services/erp.service';
 
@@ -128,7 +129,7 @@ const SUPPLIER_COLUMNS: Column<Party>[] = [
 
 function PartiesPage({ path }: { path: PartyPath }) {
   const text = TEXT[path];
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<Party | 'new' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);

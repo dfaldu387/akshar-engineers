@@ -23,8 +23,13 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 - **Job cards** – one operation of a work order given to a machine and operator, with quantity, cycle time and instructions, printed for the shop floor. Cards are numbered per financial year (`JC/26-27/1`) and cannot cover more pieces than the job has in any setup. Production logged on a card fills its progress, starts the stage on the work order and completes the card once all pieces are made.
 - **Production floor** – daily production log (F/PRD/05) with target and efficiency, and a machine plan (F/PRD/01) that shows expected end times, clashes and jobs that will miss their delivery date.
 - **Reports** – order register (F/MKT/03), purchase register (F/PUR/02), tax invoice and material issue registers, production report and rejection register (F/QC/07), with Excel (CSV) export and printing. A report needs `reports.view` and the view permission of its own module.
+- **Search** – the box in the top bar finds work orders, sales orders, customers, parts, purchase orders, suppliers, invoices, job cards, goods receipts and stock (number, name, code or heat number). Each person finds only what their role may see.
 - **Team Chat** – public and private channels, direct and group messages, threads, mentions (`@name`, `@channel`, `@here`), reactions, files, pins, saved messages, reminders, scheduled messages, search, status and do-not-disturb. New messages arrive live. Private channels and direct messages are readable only by their members, whatever role others hold. A person needs `chat.view` to use it.
 - **Huddles** – voice, camera and screen sharing inside any chat conversation, for up to 8 people. A direct conversation rings the others; in a channel people join from the header. Sound and pictures go straight between the browsers, are not recorded and do not pass the API. Browsers only allow a microphone on `https://` addresses and on `localhost`.
+- **Order chats** – every sales order and work order has its own channel (`so-1498`, `wo-r-2140`), made with the order. The **Chat** button on the order opens it beside the page. Everyone who may see the order is in it from the start, new people included; nobody else can read it. Orders from before this, and imported ones, get their channel when somebody first opens the chat.
+- **Day-end report** – sent to `#day-end` once a day (20:00 Indian time unless changed in Settings) to everyone with `reports.view`: production, stages completed, dispatches, new orders, purchase and store, stuck and overdue jobs. It has quantities, no prices. If the API was down at that time, it follows later the same day.
+- **KPI dashboard** – the start page. _Today_: pieces and value to dispatch, late order items, late purchase orders, stock, dispatches without invoice, stuck jobs. _Performance_ for this month, 3 or 6 months or the financial year, against the same stretch before: orders, on-time delivery, lead time, rejection, machine efficiency, purchase, invoicing. Everyone sees only the parts their permissions cover.
+- **AI access (MCP)** – an AI program can read the ERP at `/api/v1/mcp`. See [AI access](#ai-access-mcp).
 - **Dashboard** – live counts from PostgreSQL (users, roles, permissions, sign-ins by range), role distribution and status charts, recent activity.
 - **User management** – search, status and role filters, pagination, create/edit/deactivate/delete, role assignment with anti-escalation checks.
 - **RBAC** – roles, granular `module.action` permissions, permission matrix with preview before save, deny-by-default, Super Admin role locked, last-Super-Admin protection.
@@ -128,6 +133,19 @@ If a port is in use, the next free one is taken and the address is printed at th
 - Web app: http://localhost:5173
 - API health: http://localhost:4000/api/v1/health
 - Swagger UI (non-production): http://localhost:4000/api/docs
+
+## AI access (MCP)
+
+Make a key under **Settings → AI access (MCP)** (needs `settings.edit`). It is shown once; only a hash is stored. In Claude Code:
+
+```bash
+claude mcp add --transport http akshar-erp https://<host>/api/v1/mcp --header "Authorization: Bearer <key>"
+```
+
+- **Read-only, twice**: the server only offers functions that read, and its database connection refuses every change.
+- A key shows what its owner may see, checked on every call. It stops when it is removed or expires, or when its owner is deactivated or the company suspended.
+- Tools: `list_records`, `get_record`, `planning_board`, `run_report`, `day_summary`, `kpis`. Team Chat, passwords and the activity log are not offered.
+- What the AI program reads leaves the server and goes to its maker. Give keys only to people who may share this data.
 
 ## Quality checks
 

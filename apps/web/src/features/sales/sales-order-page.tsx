@@ -21,6 +21,7 @@ import { Button } from '../../components/ui/button';
 import { usePermission } from '../../hooks/use-auth';
 import { formatDay, formatMoney, formatNumber, shopToday } from '../../lib/format';
 import { salesService } from '../../services/erp.service';
+import { OrderChat } from '../chat/order-chat';
 import { ExternalInvoiceDialog } from '../invoices/external-invoice-dialog';
 import { InfoGrid, OrderHeader, Section } from '../orders/order-parts';
 import { SalesOrderPrint } from '../orders/order-prints';
@@ -246,6 +247,7 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
         <Button variant="outline" onClick={printAcceptance}>
           <Printer aria-hidden="true" /> Order acceptance
         </Button>
+        <OrderChat type="sales_order" id={order.id} />
       </OrderHeader>
       <Section title="Items">
         <DataTable caption="Items on this order" columns={columns} rows={order.lines} rowKey={(l) => l.id} />

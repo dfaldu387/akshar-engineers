@@ -29,7 +29,15 @@ import { actorHas } from '../../middleware/authorize.js';
 import { logActivity } from '../../utils/audit.js';
 import { errors } from '../../utils/errors.js';
 import { matches, rowsOf, type Executor } from '../../utils/query.js';
-import { joinedChannel, memberIds, readChannel, readable } from './chat.access.js';
+import {
+  addMembership,
+  announceChannel,
+  joinedChannel,
+  memberIds,
+  readChannel,
+  readable,
+  whoMayOpen,
+} from './chat.access.js';
 import { eraseFiles } from './chat.files.js';
 import { chatHub } from './chat.hub.js';
 
@@ -130,10 +138,16 @@ export async function announceChange(channelId: string, ids: string[]): Promise<
 }
 
 /** Adds a note such as "joined the channel" inside a transaction. Pass the id to `announceNew` once it is saved. */
-export async function addNote(tx: Tx, channelId: string, authorId: string, body: string): Promise<string> {
+export async function addNote(
+  tx: Tx,
+  channelId: string,
+  authorId: string | null,
+  body: string,
+  kind: 'system' | 'report' = 'system',
+): Promise<string> {
   const [row] = await tx
     .insert(chatMessages)
-    .values({ channelId, authorId, kind: 'system', body })
+    .values({ channelId, authorId, kind, body })
     .returning({ id: chatMessages.id });
   return row!.id;
 }
@@ -157,14 +171,30 @@ export async function announceNew(channelId: string, id: string): Promise<ChatMe
 
 export const messagesService = {
   async post(userId: string, channelId: string, input: ChatMessageData): Promise<ChatMessage> {
+    let newMembers = false;
     const id = await withTransaction(async (tx) => {
-      const { channel } = await joinedChannel(userId, channelId, tx);
-      const members = await memberIds(channelId, tx);
+      const { channel, joined } = await joinedChannel(userId, channelId, tx);
+      newMembers = joined;
+      let members = await memberIds(channelId, tx);
+      if (channel.recordType) {
+        // Mentioning a colleague in the chat of an order brings them in, if they may see the order.
+        const named = [...input.body.matchAll(CHAT_MENTION)].flatMap(([, who]) => (who ? [who] : []));
+        const invited = await whoMayOpen(
+          channelId,
+          tx,
+          named.filter((who) => !members.includes(who)),
+        );
+        if (invited.length > 0) {
+          await addMembership(tx, channelId, invited);
+          members = [...members, ...invited];
+          newMembers = true;
+        }
+      }
       const parentId = input.parentId;
       let rootAuthor: string | null = null;
       if (parentId) {
         const [root] = await tx.select().from(chatMessages).where(eq(chatMessages.id, parentId)).limit(1);
-        if (!root || root.channelId !== channelId || root.parentId || root.kind !== 'user') {
+        if (!root || root.channelId !== channelId || root.parentId || !['user', 'report'].includes(root.kind)) {
           throw errors.notFound('Message');
         }
         rootAuthor = root.authorId;
@@ -216,13 +246,14 @@ export const messagesService = {
           .update(chatMembers)
           .set({ lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})` })
           .where(and(eq(chatMembers.channelId, channelId), eq(chatMembers.adminId, userId)));
-        if (channel.kind === 'dm') {
+        if (channel.kind === 'dm' || channel.recordId) {
           await tx.update(chatMembers).set({ hidden: false }).where(eq(chatMembers.channelId, channelId));
         }
       }
       return id;
     });
     const message = await announceNew(channelId, id);
+    if (newMembers) await announceChannel(channelId);
     if (message.parentId) await announceChange(channelId, [message.parentId]);
     return message;
   },
@@ -419,7 +450,7 @@ export const messagesService = {
           from chat_thread_follows f
           join chat_messages r on r.parent_id = f.root_id and r.deleted_at is null
           join chat_members cm on cm.channel_id = r.channel_id and cm.admin_id = f.admin_id
-          where f.admin_id = ${userId} and f.following
+          where f.admin_id = ${userId} and f.following and ${readable(sql`r.channel_id`, userId)}
           group by f.root_id, f.last_read_seq order by max(r.seq) desc limit ${LIST}`,
     );
     const byId = await messagesById(rows.flatMap((r) => [r.rootId, r.lastId]));
@@ -493,7 +524,7 @@ export const messagesService = {
   async search(userId: string, q: ChatSearchQuery): Promise<ChatMessage[]> {
     const day = sql`(m.created_at at time zone 'Asia/Kolkata')::date`;
     const conditions = [
-      sql`m.kind = 'user' and m.deleted_at is null`,
+      sql`m.kind in ('user', 'report') and m.deleted_at is null`,
       readable(sql`m.channel_id`, userId),
       sql`(${matches(q.q, sql`m.body`)} or exists (
         select 1 from chat_files f where f.message_id = m.id and ${matches(q.q, sql`f.name`)}))`,

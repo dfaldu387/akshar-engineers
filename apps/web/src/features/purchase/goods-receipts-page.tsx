@@ -15,6 +15,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { purchaseService } from '../../services/erp.service';
@@ -64,7 +65,7 @@ const COLUMNS: Column<GoodsReceiptListItem>[] = [
 
 export function GoodsReceiptsPage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
   const table = useTable([debounced]);

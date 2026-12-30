@@ -34,6 +34,7 @@ import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
 import { paginationMeta } from '../../utils/response.js';
 import { natural, ranked, sortOrder, fieldError, shopToday } from '../../utils/query.js';
+import { orderChannels } from '../chat/chat.records.js';
 import { assertLineOpen, syncWorkOrderDispatch } from '../sales/sales.service.js';
 import { findStandings } from './work-order.query.js';
 
@@ -272,11 +273,13 @@ export const planningService = {
         },
         req,
       );
+      await orderChannels.create(tx, 'work_order', wo!.id, header.woNo, req.auth!.adminId);
       return wo!.id;
     }).catch((err: unknown) => {
       if (isUniqueViolation(err)) throw errors.conflict(`Work order ${header.woNo} already exists`);
       throw err;
     });
+    await orderChannels.announce('work_order', id);
     return this.get(id);
   },
 

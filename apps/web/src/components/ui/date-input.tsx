@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, addMonths } from '@akshar/shared';
-import { formatDay, shopToday } from '../../lib/format';
+import { formatDay, shopClock, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
@@ -307,7 +307,7 @@ export const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
 
   const pick = (day: string) => {
     const el = input.current!;
-    const time = el.value.slice(11) || new Date().toTimeString().slice(0, 5);
+    const time = el.value.slice(11) || shopClock();
     const next = day && props.type === 'datetime-local' ? `${day}T${time}` : day;
     // Set the way typing does it, so that React and the form library notice the change.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, next);

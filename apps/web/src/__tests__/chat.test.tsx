@@ -15,6 +15,7 @@ import { DevelopmentNotice } from '../components/layout/development-notice';
 import { TooltipProvider } from '../components/ui/tooltip';
 import { AuthContext } from '../contexts/auth-context';
 import { listenLive } from '../features/chat/chat-live';
+import { OrderChat } from '../features/chat/order-chat';
 import { ChatPage } from '../features/chat/chat-page';
 import { ChatProvider, mergeMessage } from '../features/chat/chat-provider';
 import { HuddleProvider } from '../features/chat/huddle-provider';
@@ -70,11 +71,13 @@ const message = (more: Partial<ChatMessage> = {}): ChatMessage => {
     ...more,
   };
 };
+const ORDER = '99999999-9999-4999-8999-999999999999';
 const conversation = {
   topic: null,
   description: null,
   isPrivate: false,
   isGeneral: false,
+  record: null,
   isArchived: false,
   others: [],
   starred: false,
@@ -246,11 +249,13 @@ describe('live connection', () => {
 describe('chat page', () => {
   let messages: ChatMessage[];
   let calls: Array<{ method: string; path: string; body: Record<string, unknown> }>;
+  let detail: object;
 
   beforeEach(() => {
     window.sessionStorage.clear();
     messages = [message({ body: 'first one' }), message({ body: `hello <@${ME}>`, authorId: RAVI })];
     calls = [];
+    detail = {};
     vi.stubGlobal('EventSource', FakeEventSource);
     vi.stubGlobal('BroadcastChannel', undefined);
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
@@ -279,7 +284,13 @@ describe('chat page', () => {
             createdBy: null,
             createdAt: new Date().toISOString(),
             memberIds: [ME, ASHA],
+            ...detail,
           };
+        } else if (path === `/orders/work_order/${ORDER}`) {
+          data =
+            method === 'POST'
+              ? { channelId: GENERAL }
+              : { type: 'work_order', channelId: null, messages: 3, unread: 2 };
         } else if (path === '/threads') data = [];
         return new Response(JSON.stringify({ success: true, data }), { status: 200 });
       }),
@@ -298,6 +309,7 @@ describe('chat page', () => {
                   <HuddleBar />
                   <Routes>
                     <Route path="/chat/:view?" element={<ChatPage />} />
+                    <Route path="/order" element={<OrderChat type="work_order" id={ORDER} />} />
                   </Routes>
                 </HuddleProvider>
               </ChatProvider>
@@ -307,6 +319,33 @@ describe('chat page', () => {
       </QueryClientProvider>,
     );
   }
+  it('opens the chat of an order beside its page and lets someone outside the channel write', async () => {
+    detail = {
+      isGeneral: false,
+      isMember: false,
+      name: 'wo-r-1',
+      memberIds: [ASHA],
+      record: { type: 'work_order', id: ORDER },
+    };
+    messages = [message({ body: '*Day-End Report*', kind: 'report', authorId: null })];
+    open('/order');
+    await userEvent.click(await screen.findByRole('button', { name: 'Chat, 3 messages, 2 unread' }));
+    const drawer = await screen.findByRole('complementary', { name: 'Order chat' });
+    const box = await within(drawer).findByRole('textbox', { name: 'Message to wo-r-1' });
+    expect(within(drawer).queryByRole('button', { name: 'Join channel' })).not.toBeInTheDocument();
+    expect(await within(drawer).findByRole('article', { name: /^Day-End Report/ })).toBeInTheDocument();
+    await userEvent.type(box, 'bar is short{Enter}');
+    await waitFor(() => expect(sent(`/channels/${GENERAL}/messages`)[0]?.body.body).toBe('bar is short'));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close chat' }));
+    expect(screen.queryByRole('complementary', { name: 'Order chat' })).not.toBeInTheDocument();
+  });
+
+  it('has no chat button for people who may not see the order', async () => {
+    open('/order', (p) => p !== 'planning.view');
+    await waitFor(() => expect(document.title).toMatch(/^\(4\)/));
+    expect(screen.queryByRole('button', { name: /^Chat/ })).not.toBeInTheDocument();
+  });
+
   const sent = (path: string) => calls.filter((c) => c.path === path);
 
   it('shows the conversation, marks it read and shows the badge in the tab title', async () => {

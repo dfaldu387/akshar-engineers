@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney } from '../../lib/format';
 import { cn } from '../../lib/utils';
@@ -52,7 +53,7 @@ function OrdersPage({ path }: { path: OrderPath }) {
   const text = TEXT[path];
   const Form = FORMS[path];
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [status, setStatus] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);

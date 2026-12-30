@@ -14,6 +14,8 @@ import type {
   ChatMessage,
   ChatMessageInput,
   ChatMessagePage,
+  ChatOrderChannel,
+  ChatOrderType,
   ChatPageQuery,
   ChatPrefs,
   ChatProfileInput,
@@ -48,6 +50,8 @@ export const chatService = {
   search: (query: ChatSearch) => data(api.get<ChatMessage[]>('/chat/search', query)),
 
   channels: () => data(api.get<ChatChannelListItem[]>('/chat/channels')),
+  order: (type: ChatOrderType, id: string) => data(api.get<ChatOrderChannel>(`/chat/orders/${type}/${id}`)),
+  openOrder: (type: ChatOrderType, id: string) => data(api.post<{ channelId: string }>(`/chat/orders/${type}/${id}`)),
   createChannel: (input: ChatChannelInput) => data(api.post<ChatConversationDetail>('/chat/channels', input)),
   updateChannel: (id: string, input: ChatChannelUpdate) => api.patch(`/chat/channels/${id}`, input),
   openDirect: (memberIds: string[]) => data(api.post<ChatConversationDetail>('/chat/direct', { memberIds })),

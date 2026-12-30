@@ -22,13 +22,18 @@ import { isUniqueViolation } from '../../utils/db-errors.js';
 import { errors } from '../../utils/errors.js';
 import { fieldError, rowsOf } from '../../utils/query.js';
 import {
+  addMembership,
+  announceChannel,
   assertChatUsers,
   assertManages,
   isChatUser,
   joinedChannel,
+  joinRecordChannels,
+  mayOpen,
   memberIds,
   readable,
   readChannel,
+  whoMayOpen,
   type Channel,
 } from './chat.access.js';
 import { chatHub } from './chat.hub.js';
@@ -40,16 +45,6 @@ const PING_MS = 10_000;
 /** A page reload closes and opens the connection; the person did not go away. */
 const LEAVE_DELAY_MS = 10_000;
 
-/** New members start with everything before them read. */
-async function join(executor: typeof db | Tx, channelId: string, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const last = sql<number>`(select coalesce(max(seq), 0) from chat_messages where channel_id = ${channelId})`;
-  await executor
-    .insert(chatMembers)
-    .values(ids.map((adminId) => ({ channelId, adminId, notify: 'mentions', lastReadSeq: last as unknown as number })))
-    .onConflictDoNothing();
-}
-
 /** Everyone who uses the chat is in #general. It is made when the first person of a company opens the chat. */
 async function joinGeneral(userId: string): Promise<void> {
   await db
@@ -57,12 +52,15 @@ async function joinGeneral(userId: string): Promise<void> {
     .values({ name: CHAT_GENERAL, isGeneral: true, description: 'News and questions for everyone' })
     .onConflictDoNothing();
   const [general] = await db.select().from(chatChannels).where(eq(chatChannels.isGeneral, true)).limit(1);
-  if (general) await join(db, general.id, [userId]);
+  if (general) await addMembership(db, general.id, [userId]);
 }
+
+const RECORD = sql`case when c.record_type is not null
+  then json_build_object('type', c.record_type, 'id', c.record_id) end as record`;
 
 const conversations = (userId: string) =>
   rowsOf<ChatConversation>(
-    sql`select c.id, c.kind, c.name, c.topic, c.description, c.is_private as "isPrivate", c.is_general as "isGeneral",
+    sql`select c.id, c.kind, c.name, c.topic, c.description, c.is_private as "isPrivate", c.is_general as "isGeneral", ${RECORD},
           c.archived_at is not null as "isArchived", m.starred, m.hidden, m.notify,
           m.last_read_seq::float8 as "lastReadSeq", c.last_message_at::text as "lastMessageAt",
           case when c.kind = 'dm' then coalesce((select json_agg(o.admin_id order by o.joined_at, o.admin_id)
@@ -73,9 +71,9 @@ const conversations = (userId: string) =>
           select count(*)::int as unread, count(*) filter (where exists (
             select 1 from chat_mentions x where x.message_id = n.id and x.admin_id = ${userId}))::int as mentions
           from chat_messages n
-          where n.channel_id = c.id and n.seq > m.last_read_seq and (n.kind = 'user' or (n.kind = 'huddle' and c.kind = 'dm')) and n.deleted_at is null
+          where n.channel_id = c.id and n.seq > m.last_read_seq and (n.kind in ('user', 'report') or (n.kind = 'huddle' and c.kind = 'dm')) and n.deleted_at is null
             and (n.parent_id is null or n.broadcast) and n.author_id is distinct from ${userId}) u
-        where m.admin_id = ${userId} and c.archived_at is null
+        where m.admin_id = ${userId} and c.archived_at is null and ${mayOpen(sql`c`, sql`m.admin_id`)}
         order by c.name, c.last_message_at desc nulls last`,
   );
 
@@ -83,13 +81,6 @@ async function announcePresence(userId: string): Promise<void> {
   const [profile] = await db.select().from(chatProfiles).where(eq(chatProfiles.adminId, userId)).limit(1);
   const presence = profile?.isAway ? 'away' : chatHub.presence(userId);
   chatHub.publish('everyone', { type: 'presence', userId, presence });
-}
-
-/** Tells the members that the channel changed. People looking at it reload it, and everyone's list follows. */
-async function announceChannel(channelId: string, also: string[] = []): Promise<void> {
-  const ids = [...(await memberIds(channelId)), ...also];
-  chatHub.publish(ids, { type: 'channel', channelId });
-  chatHub.publish(ids, { type: 'home' });
 }
 
 async function audit(tx: Tx, req: Request, action: string, channel: Channel): Promise<void> {
@@ -117,8 +108,12 @@ const assertChannel = (channel: Channel) => {
   if (channel.kind !== 'channel') throw errors.validation('This is not a channel');
 };
 
+/** Order channels come and go in the list like direct conversations. */
+const isOrder = (channel: Channel) => channel.recordId !== null;
+
 export const chatService = {
   async home(userId: string): Promise<ChatHome> {
+    await joinRecordChannels(userId);
     const load = () => conversations(userId);
     const saved = sql`from chat_saved s join chat_messages m on m.id = s.message_id
       where s.admin_id = ${userId} and ${readable(sql`m.channel_id`, userId)}`;
@@ -164,12 +159,13 @@ export const chatService = {
   /** Every channel the user may see: the public ones and their own. */
   async channels(userId: string): Promise<ChatChannelListItem[]> {
     return rowsOf<ChatChannelListItem>(
-      sql`select c.id, c.name, c.description, c.is_private as "isPrivate", c.archived_at is not null as "isArchived",
+      sql`select c.id, c.name, c.description, c.is_private as "isPrivate", ${RECORD}, c.archived_at is not null as "isArchived",
             m.admin_id is not null as "isMember",
             (select count(*)::int from chat_members x where x.channel_id = c.id) as "memberCount"
           from chat_channels c left join chat_members m on m.channel_id = c.id and m.admin_id = ${userId}
           where c.kind = 'channel' and (not c.is_private or m.admin_id is not null)
-          order by c.archived_at is not null, c.name`,
+            and ${mayOpen(sql`c`, sql`${userId}::uuid`)}
+          order by c.archived_at is not null, c.record_type is not null, c.name`,
     );
   },
 
@@ -183,6 +179,7 @@ export const chatService = {
       description: c.description,
       isPrivate: c.isPrivate,
       isGeneral: c.isGeneral,
+      record: c.recordType ? { type: c.recordType, id: c.recordId } : null,
       isArchived: c.archivedAt !== null,
       isMember: member !== null,
       createdBy: c.createdBy,
@@ -206,8 +203,8 @@ export const chatService = {
           lastMessageAt: new Date(),
         })
         .returning();
-      await join(tx, row!.id, [userId]);
-      await join(tx, row!.id, others);
+      await addMembership(tx, row!.id, [userId]);
+      await addMembership(tx, row!.id, others);
       await addNote(tx, row!.id, userId, 'created this channel');
       await audit(tx, req, 'channel_created', row!);
       return row!;
@@ -226,6 +223,9 @@ export const chatService = {
     else if (!member) throw errors.forbidden('Join the channel first');
     if (channel.isGeneral && (renamed || archiving)) {
       throw errors.conflict('#general is for everyone and cannot be renamed or archived');
+    }
+    if (channel.recordType && (renamed || archiving)) {
+      throw errors.conflict('This channel is kept by the system and cannot be renamed or archived');
     }
     if (channel.archivedAt && !(archiving && !input.isArchived)) throw errors.conflict('This channel is archived');
 
@@ -260,7 +260,7 @@ export const chatService = {
     if (member) return;
     if (channel.archivedAt) throw errors.conflict('This channel is archived');
     const note = await withTransaction(async (tx) => {
-      await join(tx, channelId, [userId]);
+      await addMembership(tx, channelId, [userId]);
       return addNote(tx, channelId, userId, 'joined the channel');
     });
     await announceNew(channelId, note);
@@ -274,8 +274,11 @@ export const chatService = {
     const added = ids.filter((id) => !present.includes(id));
     if (added.length === 0) return;
     await assertChatUsers(added);
+    if (channel.recordType && (await whoMayOpen(channelId, db, added)).length < added.length) {
+      throw errors.validation('Someone in the list has no permission to see this');
+    }
     const note = await withTransaction(async (tx) => {
-      await join(tx, channelId, added);
+      await addMembership(tx, channelId, added);
       return addNote(tx, channelId, userId, `added ${added.map((id) => `<@${id}>`).join(', ')}`);
     });
     await announceNew(channelId, note);
@@ -291,6 +294,7 @@ export const chatService = {
     if (leaving && !member) return;
     if (!leaving) assertManages(req, channel);
     if (channel.isGeneral) throw errors.conflict('Everyone stays in #general');
+    if (channel.recordType) throw errors.conflict('Everyone who may see this stays in the channel');
     const note = await withTransaction(async (tx) => {
       await tx.select().from(chatChannels).where(eq(chatChannels.id, channelId)).for('update');
       if (channel.isPrivate && (await memberIds(channelId, tx)).length === 1) {
@@ -341,7 +345,7 @@ export const chatService = {
     const { channel, member } = await readChannel(userId, channelId);
     if (!member) throw errors.forbidden('Join the channel first');
     if (prefs.hidden) {
-      if (channel.kind !== 'dm') throw errors.validation('Leave the channel instead');
+      if (channel.kind !== 'dm' && !isOrder(channel)) throw errors.validation('Leave the channel instead');
     }
     if (Object.keys(prefs).length > 0) {
       await db
@@ -361,7 +365,9 @@ export const chatService = {
   },
 
   async typing(userId: string, channelId: string, parentId: string | null): Promise<void> {
-    await joinedChannel(userId, channelId);
+    // Not `joinedChannel`: beginning to type must not join the channel of an order.
+    const { member } = await readChannel(userId, channelId);
+    if (!member) return;
     const others = (await memberIds(channelId)).filter((id) => id !== userId);
     chatHub.publish(others, { type: 'typing', channelId, parentId, userId });
   },

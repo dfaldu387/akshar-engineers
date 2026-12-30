@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { CHAT_MAX_FILES, CHAT_MAX_GROUP, CHAT_MAX_MESSAGE, CHAT_NOTIFY_LEVELS } from '../constants/chat.js';
-import { optionalId, text } from './fields.js';
+import {
+  CHAT_MAX_FILES,
+  CHAT_MAX_GROUP,
+  CHAT_MAX_MESSAGE,
+  CHAT_NOTIFY_LEVELS,
+  CHAT_ORDER_TYPES,
+} from '../constants/chat.js';
+import { optionalId, requiredText, text } from './fields.js';
 
 const ids = (max: number) =>
   z
@@ -127,3 +133,25 @@ export const chatProfileSchema = z
   })
   .partial();
 export type ChatProfileInput = z.infer<typeof chatProfileSchema>;
+
+export const chatOrderSchema = z.object({ type: z.enum(CHAT_ORDER_TYPES), id: z.uuid('Invalid id') });
+
+export const dayEndSettingsSchema = z.object({
+  isEnabled: z.boolean(),
+  sendAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a time'),
+});
+export type DayEndSettingsInput = z.infer<typeof dayEndSettingsSchema>;
+
+export const API_TOKEN_DAYS = [30, 90, 365] as const;
+export const apiTokenSchema = z.object({
+  name: requiredText('Name', 60),
+  /** Null for a key that stays valid until it is removed. */
+  days: z.preprocess(
+    (v) => (v === '' || v === undefined ? null : v),
+    z.coerce
+      .number()
+      .refine((v) => (API_TOKEN_DAYS as readonly number[]).includes(v), 'Choose how long it stays valid')
+      .nullable(),
+  ),
+});
+export type ApiTokenInput = z.infer<typeof apiTokenSchema>;

@@ -24,10 +24,12 @@ import { planningRouter, workOrdersRouter } from './modules/planning/planning.ro
 import { itemsRouter } from './modules/items/items.routes.js';
 import { customersRouter, suppliersRouter } from './modules/parties/parties.routes.js';
 import { salesOrdersRouter } from './modules/sales/sales.routes.js';
+import { searchRouter } from './modules/search/search.routes.js';
 import { goodsReceiptsRouter, purchaseOrdersRouter } from './modules/purchase/purchase.routes.js';
 import { productionRouter } from './modules/production/production.routes.js';
 import { stockRouter, materialIssuesRouter } from './modules/stock/stock.routes.js';
 import { invoicesRouter } from './modules/invoices/invoices.routes.js';
+import { mcpRouter } from './modules/mcp/mcp.routes.js';
 import { masterRouter } from './modules/master/master.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { apiRoute } from './utils/route-prefix.js';
@@ -110,6 +112,7 @@ export function createApp(): Express {
   app.use(apiRoute('/profile'), profileRouter);
   app.use(apiRoute('/chat'), chatRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);
+  app.use(apiRoute('/search'), searchRouter);
   app.use(apiRoute('/customers'), customersRouter);
   app.use(apiRoute('/sales-orders'), salesOrdersRouter);
   app.use(apiRoute('/suppliers'), suppliersRouter);
@@ -128,6 +131,7 @@ export function createApp(): Express {
   app.use(apiRoute('/permissions'), permissionsRouter);
   app.use(apiRoute('/notifications'), notificationsRouter);
   app.use(apiRoute('/settings'), settingsRouter);
+  app.use(apiRoute('/mcp'), mcpRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

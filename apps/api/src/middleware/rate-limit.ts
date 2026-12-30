@@ -39,6 +39,17 @@ export const chatRateLimit = rateLimit({
   skip,
 });
 
+/** An AI program may ask many questions in a row, but not without end. Runs after its key was accepted. */
+export const tokenRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => (req as Request).auth!.sessionId,
+  handler,
+  skip,
+});
+
 /** Brute-force protection for login: failed attempts per address, on top of the per-account lockout. */
 export const loginRateLimit = rateLimit({
   windowMs: 15 * 60_000,

@@ -12,12 +12,15 @@ export function DialogContent({
   className,
   size = 'md',
   focusWindow = false,
+  keepOpen = false,
 }: {
   children: ReactNode;
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Focuses the window itself on opening, for windows that start with buttons instead of a form. */
   focusWindow?: boolean;
+  /** A click beside the window does not close it, for what is shown only once. */
+  keepOpen?: boolean;
 }) {
   const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-7xl' };
   return (
@@ -29,6 +32,7 @@ export function DialogContent({
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
+        onInteractOutside={keepOpen ? (e) => e.preventDefault() : undefined}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border bg-card shadow-overlay animate-dialog-in will-change-transform focus:outline-none',
           widths[size],

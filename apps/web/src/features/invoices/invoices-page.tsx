@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { usePermission } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
@@ -237,7 +238,7 @@ const COLUMNS: Column<InvoiceListItem>[] = [
 
 function InvoiceList() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const debounced = useDebouncedValue(search.trim(), 300);
   const table = useTable([debounced]);
   const params = { ...table.params, search: debounced };

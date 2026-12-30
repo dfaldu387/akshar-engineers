@@ -3,6 +3,7 @@ import { allCompanies } from '../../database/companies.js';
 import { db, runInCompany } from '../../database/db.js';
 import { chatSaved, chatScheduled } from '../../database/schema.js';
 import { AppError } from '../../utils/errors.js';
+import { dayEndService } from '../day-end/day-end.service.js';
 import { filesService } from './chat.files.js';
 import { chatHub } from './chat.hub.js';
 import { huddlesService } from './chat.huddles.js';
@@ -62,6 +63,9 @@ export async function runDueChatWork(): Promise<void> {
       await huddlesService.expire();
       await filesService.discardOld();
     }).catch((err: unknown) => console.error(`[chat] due work failed for ${company.name}`, err));
+    await runInCompany(company, () => dayEndService.runDue()).catch((err: unknown) =>
+      console.error(`[day-end] report failed for ${company.name}`, err),
+    );
   }
 }
 

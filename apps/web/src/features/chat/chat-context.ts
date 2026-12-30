@@ -1,5 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { ChatConversation, ChatHome, ChatMessage, ChatPresence, ChatUser } from '@akshar/shared';
+import type {
+  ChatConversation,
+  ChatConversationDetail,
+  ChatHome,
+  ChatMessage,
+  ChatPresence,
+  ChatRecord,
+  ChatUser,
+} from '@akshar/shared';
 
 export interface ChatContextValue {
   home: ChatHome | undefined;
@@ -27,6 +35,19 @@ export function useChat(): ChatContextValue {
   return value;
 }
 
+/** Who a message is from. Day-end reports are written by the system itself. */
+export const authorOf = (chat: Pick<ChatContextValue, 'nameOf'>, m: Pick<ChatMessage, 'kind' | 'authorId'>): string =>
+  m.kind === 'report' ? 'Day-End Report' : chat.nameOf(m.authorId);
+
+/** Whoever may open an order may write in its channel; the first message joins it. */
+export const canWriteIn = (c: ChatConversationDetail): boolean => !c.isArchived && (c.isMember || Boolean(c.record));
+
+/** The page of the order a channel belongs to. */
+export function recordPath(record: ChatRecord | null): string | null {
+  if (!record?.id) return null;
+  return record.type === 'sales_order' ? `/sales-orders/${record.id}` : `/work-orders/${record.id}`;
+}
+
 /** What a direct conversation or channel is called. */
 export function conversationTitle(
   chat: Pick<ChatContextValue, 'nameOf' | 'meId'>,
@@ -43,13 +64,16 @@ export function messagePath(m: Pick<ChatMessage, 'id' | 'channelId' | 'parentId'
   return `/chat/${m.channelId}?m=${inThread ? m.parentId : m.id}${m.parentId ? `&thread=${m.parentId}` : ''}`;
 }
 
+/** Messages waiting for the reader: all of them where everything is meant for them, otherwise their mentions. */
+export function waitingIn(c: ChatConversation): number {
+  if (c.notify === 'none') return 0;
+  return c.kind === 'dm' || c.record?.type === 'day_end' ? c.unread : c.mentions;
+}
+
 /** Conversations with something waiting: every direct message, mentions in channels, threads and reminders. */
 export function waitingCount(home: ChatHome | undefined): number {
   if (!home) return 0;
-  return home.conversations.reduce(
-    (sum, c) => sum + (c.notify === 'none' ? 0 : c.kind === 'dm' ? c.unread : c.mentions),
-    home.unreadThreads + home.dueReminders,
-  );
+  return home.conversations.reduce((sum, c) => sum + waitingIn(c), home.unreadThreads + home.dueReminders);
 }
 
 /** For the menu, which is also shown to people without the chat. */

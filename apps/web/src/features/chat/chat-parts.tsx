@@ -1,25 +1,26 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { BellOff, Hash, Lock, Users } from 'lucide-react';
+import { BellOff, ClipboardList, FileBarChart, Hash, Lock, Users } from 'lucide-react';
 import type { ChatConversation, ChatUser } from '@akshar/shared';
 import { UserAvatar } from '../../components/common/user-avatar';
 import { Input } from '../../components/ui/input';
+import { daysBetween, shopDay, shopFormat, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { useChat } from './chat-context';
 
-const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
-const dayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-const dayYearFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+const timeFormat = shopFormat({ hour: 'numeric', minute: '2-digit' });
+const dayFormat = shopFormat({ weekday: 'long', day: 'numeric', month: 'long' });
+const dayYearFormat = shopFormat({ day: 'numeric', month: 'long', year: 'numeric' });
 
 export const clock = (iso: string) => timeFormat.format(new Date(iso));
 
 export function dayLabel(iso: string): string {
   const date = new Date(iso);
-  const now = new Date();
-  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
+  const [day, today] = [shopDay(date), shopToday()];
+  const days = daysBetween(day, today);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days === -1) return 'Tomorrow';
-  return (date.getFullYear() === now.getFullYear() ? dayFormat : dayYearFormat).format(date);
+  return (day.slice(0, 4) === today.slice(0, 4) ? dayFormat : dayYearFormat).format(date);
 }
 
 export const dayAndTime = (iso: string) => `${dayLabel(iso)}, ${clock(iso)}`;
@@ -71,10 +72,14 @@ export function Person({ user, size = 'sm' }: { user: ChatUser; size?: 'sm' | 'm
 export function ConversationIcon({
   conversation: c,
 }: {
-  conversation: Pick<ChatConversation, 'kind' | 'isPrivate'> & { others: string[] };
+  conversation: Pick<ChatConversation, 'kind' | 'isPrivate' | 'record'> & { others: string[] };
 }) {
   const chat = useChat();
   const style = 'size-3.5 shrink-0';
+  if (c.record) {
+    const Icon = c.record.type === 'day_end' ? FileBarChart : ClipboardList;
+    return <Icon className={style} aria-hidden="true" />;
+  }
   if (c.kind === 'channel') {
     return c.isPrivate ? (
       <Lock className={style} aria-label="Private channel" />

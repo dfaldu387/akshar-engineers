@@ -1,12 +1,13 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { pageQuerySchema } from '@akshar/shared';
+import { KPI_PERIODS, pageQuerySchema } from '@akshar/shared';
 import { asyncRoute } from '../../utils/async.js';
 import { sendOk } from '../../utils/response.js';
 import { parse } from '../../middleware/validate.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
 import { dashboardService } from './dashboard.service.js';
+import { kpisService } from './kpis.service.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(asyncRoute(authenticate));
@@ -32,6 +33,25 @@ dashboardRouter.get(
     const range = parse(rangeSchema, req.query.range);
     sendOk(res, await dashboardService.summary(range));
   }),
+);
+
+/**
+ * @openapi
+ * /dashboard/kpis:
+ *   get:
+ *     tags: [Dashboard]
+ *     summary: Business figures of a period against the one before. Parts the reader may not see are null.
+ *     parameters:
+ *       - { name: period, in: query, schema: { type: string, enum: [month, quarter, half, year], default: quarter } }
+ *     responses:
+ *       200: { description: Figures }
+ */
+dashboardRouter.get(
+  '/kpis',
+  requirePermission('dashboard.view'),
+  asyncRoute(async (req: Request, res: Response) =>
+    sendOk(res, await kpisService.get(parse(z.enum(KPI_PERIODS).default('quarter'), req.query.period), req)),
+  ),
 );
 
 /**

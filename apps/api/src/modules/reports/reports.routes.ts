@@ -26,7 +26,7 @@ reportsRouter.use(asyncRoute(authenticate));
  *       200: { description: Report rows }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
-const SOURCES = {
+export const REPORT_SOURCES = {
   sales: 'sales.view',
   invoices: 'invoices.view',
   purchase: 'purchase.view',
@@ -34,10 +34,10 @@ const SOURCES = {
   production: 'production.view',
   rejections: 'planning.view',
 } as const;
-for (const report of Object.keys(SOURCES) as Array<keyof typeof SOURCES>) {
+for (const report of Object.keys(REPORT_SOURCES) as Array<keyof typeof REPORT_SOURCES>) {
   reportsRouter.get(
     `/${report}`,
-    requirePermission('reports.view', SOURCES[report]),
+    requirePermission('reports.view', REPORT_SOURCES[report]),
     asyncRoute(async (req: Request, res: Response) =>
       sendOk<unknown>(res, await reportsService[report](parse(reportQuerySchema, req.query))),
     ),

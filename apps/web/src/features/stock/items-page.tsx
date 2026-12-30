@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Select } from '../../components/ui/input';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { itemService } from '../../services/erp.service';
 
@@ -63,7 +64,7 @@ function ItemForm({ item, onClose }: { item: Item | null; onClose: () => void })
 }
 
 export function ItemsPage() {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [type, setType] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);

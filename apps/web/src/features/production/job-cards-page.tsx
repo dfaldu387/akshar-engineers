@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { productionService } from '../../services/erp.service';
 import { JobCardForm } from './job-card-form';
@@ -21,7 +22,7 @@ import { PRODUCTION_OPTIONS } from './production-log-page';
 
 export function JobCardsPage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useLinkedSearch();
   const [status, setStatus] = useState('');
   const [machineId, setMachineId] = useState('');
   const [creating, setCreating] = useState(false);

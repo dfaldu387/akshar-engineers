@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowDown, ChevronLeft, Headphones, Info, Star, Users } from 'lucide-react';
+import { ArrowDown, ChevronLeft, Headphones, Info, Star, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ChatConversationDetail, ChatMessage, ChatPageQuery } from '@akshar/shared';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { chatService } from '../../services/chat.service';
 import { attempt } from './chat-actions';
-import { conversationTitle, useChat } from './chat-context';
+import { canWriteIn, conversationTitle, recordPath, useChat } from './chat-context';
 import { ConversationIcon, dayLabel, PanelHeader } from './chat-parts';
 import { Composer } from './composer';
 import { DetailsPanel } from './details-panel';
@@ -20,6 +20,8 @@ import { TypingLine } from './typing-line';
 
 const GROUP_MS = 5 * 60_000;
 const NEAR_END = 60;
+/** Live events only reach members. Others see new messages after this long. */
+export const OUTSIDE_MS = 10_000;
 
 export const isGrouped = (m: ChatMessage, before: ChatMessage | undefined) =>
   Boolean(before) &&
@@ -117,6 +119,7 @@ function MessageList({
     // Always fresh when opened; live events keep it so while it is open.
     staleTime: 0,
     gcTime: 60_000,
+    refetchInterval: isMember ? false : OUTSIDE_MS,
   });
   const { fetchNextPage, fetchPreviousPage, hasNextPage, hasPreviousPage, isFetchingNextPage, isFetchingPreviousPage } =
     query;
@@ -228,7 +231,10 @@ function MessageList({
   const firstNew =
     newAfter === null
       ? undefined
-      : messages.find((m) => m.seq > newAfter && (m.authorId !== chat.meId || keepUnread.current) && m.kind === 'user');
+      : messages.find(
+          (m) =>
+            m.seq > newAfter && (m.authorId !== chat.meId || keepUnread.current) && ['user', 'report'].includes(m.kind),
+        );
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -280,7 +286,7 @@ function MessageList({
                   message={m}
                   grouped={!newDay && !isFirstNew && isGrouped(m, previous)}
                   highlighted={m.id === anchor}
-                  canWrite={isMember && !detail.isArchived}
+                  canWrite={canWriteIn(detail)}
                   memberIds={detail.memberIds}
                   editing={editing === m.id}
                   onEdit={setEditing}
@@ -339,7 +345,8 @@ function Beginning({ detail }: { detail: ChatConversationDetail }) {
   );
 }
 
-export function Conversation({ channelId }: { channelId: string }) {
+/** `onClose` is given beside an order: only one part is shown at a time, and it closes instead of going back. */
+export function Conversation({ channelId, onClose }: { channelId: string; onClose?: () => void }) {
   const chat = useChat();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -382,8 +389,8 @@ export function Conversation({ channelId }: { channelId: string }) {
       <div className="flex-1">
         <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />
         <p className="text-center">
-          <Button variant="link" onClick={() => navigate('/chat')}>
-            Back to Team Chat
+          <Button variant="link" onClick={onClose ?? (() => navigate('/chat'))}>
+            {onClose ? 'Close' : 'Back to Team Chat'}
           </Button>
         </p>
       </div>
@@ -394,13 +401,17 @@ export function Conversation({ channelId }: { channelId: string }) {
   const title = conversationTitle(chat, { name: c.name, others });
   const partner = others.length === 1 && c.kind === 'dm' ? chat.users.get(others[0]!) : undefined;
   const status = partner ? [partner.statusEmoji, partner.statusText].filter(Boolean).join(' ') : '';
+  const order = recordPath(c.record);
   const editLast = () => {
     const last = loaded.current.findLast((m) => m.authorId === chat.meId && m.kind === 'user' && !m.deletedAt);
     if (last) setEditing(last.id);
   };
   return (
     <>
-      <section aria-label={title} className={cn('flex min-w-0 flex-1 flex-col', (thread || info) && 'max-lg:hidden')}>
+      <section
+        aria-label={title}
+        className={cn('flex min-w-0 flex-1 flex-col', (thread || info) && (onClose ? 'hidden' : 'max-lg:hidden'))}
+      >
         <PanelHeader
           actions={
             <>
@@ -424,14 +435,21 @@ export function Conversation({ channelId }: { channelId: string }) {
               >
                 <Info aria-hidden="true" />
               </Button>
+              {onClose ? (
+                <Button variant="ghost" size="icon" aria-label="Close chat" title="Close chat" onClick={onClose}>
+                  <X aria-hidden="true" />
+                </Button>
+              ) : null}
             </>
           }
         >
-          <Button asChild variant="ghost" size="icon" className="-ml-1 md:hidden">
-            <Link to="/chat" aria-label="Back to conversations">
-              <ChevronLeft aria-hidden="true" />
-            </Link>
-          </Button>
+          {onClose ? null : (
+            <Button asChild variant="ghost" size="icon" className="-ml-1 md:hidden">
+              <Link to="/chat" aria-label="Back to conversations">
+                <ChevronLeft aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
           <ConversationIcon conversation={{ ...c, others }} />
           <h1 className="shrink-0 truncate font-sans text-base font-semibold max-sm:shrink">{title}</h1>
           {conversation ? (
@@ -448,6 +466,11 @@ export function Conversation({ channelId }: { channelId: string }) {
               />
             </button>
           ) : null}
+          {onClose || !order ? null : (
+            <Link to={order} className="shrink-0 text-xs font-medium text-primary hover:underline">
+              Open order
+            </Link>
+          )}
           <p className="hidden min-w-0 truncate text-xs text-muted-foreground sm:block">{c.topic ?? status}</p>
         </PanelHeader>
         <MessageList
@@ -464,7 +487,7 @@ export function Conversation({ channelId }: { channelId: string }) {
             <p className="mb-3 rounded-md border border-border bg-muted px-3 py-2.5 text-center text-sm text-muted-foreground">
               This channel is archived. It can still be read and searched.
             </p>
-          ) : !c.isMember ? (
+          ) : !canWriteIn(c) ? (
             <div className="mb-3 flex flex-wrap items-center justify-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-sm">
               You are looking at #{c.name}.
               <Button size="sm" onClick={() => void attempt(chatService.join(channelId))}>
@@ -488,7 +511,7 @@ export function Conversation({ channelId }: { channelId: string }) {
                   const sent = await chatService.send(channelId, message);
                   if (message.sendAt) return;
                   chat.receive(sent);
-                  warnOutsiders(chat, sent.body, c.memberIds);
+                  warnOutsiders(chat, sent.body, [...c.memberIds, ...sent.mentions]);
                   // Go to the message when an older part was on screen.
                   if (anchor) setParams((p) => (p.delete('m'), p), { replace: true });
                 }}

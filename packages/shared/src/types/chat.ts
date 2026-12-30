@@ -1,6 +1,39 @@
-import type { ChatNotifyLevel } from '../constants/chat.js';
+import type { ChatNotifyLevel, ChatOrderType, ChatRecordType } from '../constants/chat.js';
 
 export type ChatPresence = 'active' | 'away';
+
+export interface ChatRecord {
+  type: ChatRecordType;
+  /** The order it belongs to. */
+  id: string | null;
+}
+
+/** The chat of one order, for the button on its page. */
+export interface ChatOrderChannel {
+  type: ChatOrderType;
+  /** Null until somebody opens the chat of an order from before orders had one. */
+  channelId: string | null;
+  messages: number;
+  unread: number;
+}
+
+export interface DayEndSettings {
+  isEnabled: boolean;
+  /** HH:MM on the shop's clock. */
+  sendAt: string;
+  lastSentOn: string | null;
+}
+
+/** A key for AI programs. The key itself is only shown when it is made. */
+export interface ApiToken {
+  id: string;
+  name: string;
+  hint: string;
+  ownerName: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+}
 
 export interface ChatUser {
   id: string;
@@ -28,6 +61,8 @@ export interface ChatConversation {
   description: string | null;
   isPrivate: boolean;
   isGeneral: boolean;
+  /** Kept by the system for an order or the day-end reports. Null for every other conversation. */
+  record: ChatRecord | null;
   isArchived: boolean;
   /** Members of a direct conversation, without the reader. Empty for channels and for notes to oneself. */
   others: string[];
@@ -48,6 +83,8 @@ export interface ChatConversationDetail {
   description: string | null;
   isPrivate: boolean;
   isGeneral: boolean;
+  /** Kept by the system for an order or the day-end reports. Null for every other conversation. */
+  record: ChatRecord | null;
   isArchived: boolean;
   isMember: boolean;
   createdBy: string | null;
@@ -60,6 +97,7 @@ export interface ChatChannelListItem {
   name: string;
   description: string | null;
   isPrivate: boolean;
+  record: ChatRecord | null;
   isArchived: boolean;
   isMember: boolean;
   memberCount: number;
@@ -82,9 +120,8 @@ export interface ChatMessage {
   parentId: string | null;
   /** A thread reply that is also shown in the conversation. */
   broadcast: boolean;
-  /** `system` is a note such as "joined the channel". */
-  /** `system` and `huddle` are notes such as "joined the channel" and "started a huddle". */
-  kind: 'user' | 'system' | 'huddle';
+  /** `system` and `huddle` are notes such as "joined the channel" and "started a huddle". `report` is a day-end report. */
+  kind: 'user' | 'system' | 'huddle' | 'report';
   body: string;
   createdAt: string;
   editedAt: string | null;

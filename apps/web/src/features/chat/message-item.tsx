@@ -5,6 +5,7 @@ import {
   Bookmark,
   Copy,
   Download,
+  FileBarChart,
   FileText,
   Forward,
   Headphones,
@@ -34,7 +35,7 @@ import { formatDateTime, formatRelative } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { chatFileUrl, chatService } from '../../services/chat.service';
 import { attempt, useChatActions } from './chat-actions';
-import { conversationTitle, messagePath, useChat, type ChatContextValue } from './chat-context';
+import { authorOf, conversationTitle, messagePath, useChat, type ChatContextValue } from './chat-context';
 import { clock, ConversationIcon, dayAndTime, fileSize } from './chat-parts';
 import { decodeMentions } from './chat-text';
 import { Composer } from './composer';
@@ -331,9 +332,9 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps) {
   const chat = useChat();
   const { showProfile } = useChatActions();
   const author = m.authorId ? chat.users.get(m.authorId) : undefined;
-  const name = chat.nameOf(m.authorId);
+  const name = authorOf(chat, m);
 
-  if (m.kind !== 'user') {
+  if (m.kind !== 'user' && m.kind !== 'report') {
     return (
       <div data-message={m.id} className="flex gap-3 px-4 py-1 text-xs text-muted-foreground">
         <span className="flex w-9 shrink-0 justify-end">
@@ -369,6 +370,10 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps) {
         {grouped ? (
           <span className="invisible whitespace-nowrap text-[0.625rem] leading-5 group-hover/message:visible">
             {clock(m.createdAt).replace(/\s?[ap]m$/i, '')}
+          </span>
+        ) : m.kind === 'report' ? (
+          <span className="flex size-9 items-center justify-center rounded-full bg-accent text-primary">
+            <FileBarChart className="size-4" aria-hidden="true" />
           </span>
         ) : (
           <button type="button" onClick={() => m.authorId && showProfile(m.authorId)} aria-label={`Profile of ${name}`}>
@@ -493,9 +498,9 @@ export function MessageCard({
         <span>{dayAndTime(m.createdAt)}</span>
       </div>
       <div className="flex gap-3">
-        <UserAvatar name={chat.nameOf(m.authorId)} src={m.authorId ? chat.users.get(m.authorId)?.avatarUrl : null} />
+        <UserAvatar name={authorOf(chat, m)} src={m.authorId ? chat.users.get(m.authorId)?.avatarUrl : null} />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{chat.nameOf(m.authorId)}</p>
+          <p className="font-semibold">{authorOf(chat, m)}</p>
           {m.deletedAt ? <p className="italic text-muted-foreground">This message was deleted.</p> : null}
           <MessageText body={m.body} />
           {m.files.length > 0 ? (

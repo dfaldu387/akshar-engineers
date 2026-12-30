@@ -22,13 +22,15 @@ interface Connection {
 }
 const connections = new Map<string, Connection>();
 
-function connect(schemaName: string): Connection {
-  let found = connections.get(schemaName);
+function connect(schemaName: string, readOnly = false): Connection {
+  const key = readOnly ? `${schemaName}:read-only` : schemaName;
+  let found = connections.get(key);
   if (!found) {
     const pool = new pg.Pool({
       connectionString: env.DATABASE_URL,
-      options: `-c search_path=${quoted(schemaName)}`,
-      max: schemaName === FIRST_COMPANY_SCHEMA ? 10 : 5,
+      // Sessions keep Indian time, so no date depends on how the server is set up.
+      options: `-c TimeZone=Asia/Kolkata -c search_path=${quoted(schemaName)}${readOnly ? ' -c default_transaction_read_only=on' : ''}`,
+      max: readOnly ? 3 : schemaName === FIRST_COMPANY_SCHEMA ? 10 : 5,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
       // Never leak the connection string into logs; errors are logged by the error handler without it.
@@ -38,7 +40,7 @@ function connect(schemaName: string): Connection {
       console.error('[db] idle client error', err.message);
     });
     found = { pool, db: drizzle(pool, { schema }) };
-    connections.set(schemaName, found);
+    connections.set(key, found);
   }
   return found;
 }
@@ -50,6 +52,7 @@ function quoted(schemaName: string): string {
 
 interface Scope {
   company: Company | null;
+  readOnly?: boolean;
 }
 const scope = new AsyncLocalStorage<Scope>();
 let requestsOnly = false;
@@ -76,6 +79,13 @@ export function enterCompany(company: Company): void {
   current.company = company;
 }
 
+/** From here on PostgreSQL refuses every change made through `db` in this request. */
+export function enterReadOnly(): void {
+  const current = scope.getStore();
+  if (!current?.company) throw new Error('enterReadOnly was called before the company was known');
+  current.readOnly = true;
+}
+
 export function currentCompany(): Company {
   const company = scope.getStore()?.company;
   if (!company) throw new Error('No company is known for this request');
@@ -84,7 +94,7 @@ export function currentCompany(): Company {
 
 function currentDatabase(): Database {
   const current = scope.getStore();
-  if (current?.company) return connect(current.company.schemaName).db;
+  if (current?.company) return connect(current.company.schemaName, current.readOnly).db;
   // Command-line scripts work on the first company. A request must never fall back to it.
   if (current || requestsOnly) throw new Error('Database used before the company of the request was known');
   return connect(FIRST_COMPANY_SCHEMA).db;

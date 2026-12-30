@@ -17,9 +17,10 @@ import { Input, Select, Textarea } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
 import { ApiError } from '../../lib/api';
+import { addDays, shopMoment, shopToday } from '../../lib/format';
 import { chatService } from '../../services/chat.service';
 import { attempt, useChatActions } from './chat-actions';
-import { conversationTitle, messagePath, useChat } from './chat-context';
+import { authorOf, conversationTitle, messagePath, useChat } from './chat-context';
 import { ConversationIcon, dayAndTime, PeoplePicker } from './chat-parts';
 import { chatSettings, playSound, useChatSettings } from './chat-settings';
 import { plainText } from './chat-text';
@@ -192,22 +193,12 @@ export function EditChannelDialog({
 }
 
 const inMinutes = (n: number) => new Date(Date.now() + n * 60_000);
-function tomorrowAt(hour: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(hour, 0, 0, 0);
-  return d;
-}
-function endOfToday(): Date {
-  const d = new Date();
-  d.setHours(23, 59, 0, 0);
-  return d;
-}
+const atHour = (day: string, hour: number) => shopMoment(day, `${String(hour).padStart(2, '0')}:00`);
+const tomorrowAt = (hour: number) => atHour(addDays(shopToday(), 1), hour);
+const endOfToday = () => shopMoment(shopToday(), '23:59');
 function nextMonday(hour: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
-  d.setHours(hour, 0, 0, 0);
-  return d;
+  const today = shopToday();
+  return atHour(addDays(today, (8 - new Date(today).getUTCDay()) % 7 || 7), hour);
 }
 
 /** Common times as buttons, or an exact one. */
@@ -231,7 +222,7 @@ function TimeDialog({
     await onPick(at.toISOString());
     onClose();
   };
-  const form = useSubmit(() => pick(new Date(custom)));
+  const form = useSubmit(() => pick(shopMoment(custom.slice(0, 10), custom.slice(11, 16))));
   return (
     <FormDialog open onOpenChange={onClose} title={title} submitLabel={submitLabel} size="sm" {...form}>
       <div className="space-y-3">
@@ -250,7 +241,7 @@ function TimeDialog({
             </Button>
           ))}
         </div>
-        <Field id="chat-time" label="Or choose a time">
+        <Field id="chat-time" label="Or choose a time (IST)">
           <Input id="chat-time" type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} />
         </Field>
       </div>
@@ -313,9 +304,7 @@ export function ForwardDialog({ message, onClose }: { message: ChatMessage; onCl
     const quote = [text, ...files].filter(Boolean).map((line) => `> ${line}`);
     const source = `${window.location.origin}${messagePath(message)}`;
     // Someone outside the source conversation can read the quote, but the link only opens for its members.
-    const body = [note.trim(), `*${chat.nameOf(message.authorId)}* wrote:`, ...quote, source]
-      .filter(Boolean)
-      .join('\n');
+    const body = [note.trim(), `*${authorOf(chat, message)}* wrote:`, ...quote, source].filter(Boolean).join('\n');
     await chatService.send(target, { body });
     toast.success('Message forwarded');
     onClose();
@@ -587,7 +576,7 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
     .map((u) => ({
       key: u.id,
       label: u.fullName,
-      icon: <ConversationIcon conversation={{ kind: 'dm', isPrivate: true, others: [u.id] }} />,
+      icon: <ConversationIcon conversation={{ kind: 'dm', isPrivate: true, record: null, others: [u.id] }} />,
       open: () => void openDirect([u.id]),
       order: 1,
     }));

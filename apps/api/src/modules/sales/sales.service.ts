@@ -28,6 +28,7 @@ import {
   rowsOf,
 } from '../../utils/query.js';
 import { paginationMeta } from '../../utils/response.js';
+import { orderChannels } from '../chat/chat.records.js';
 import { findParty } from '../parties/parties.service.js';
 import { findStandings } from '../planning/work-order.query.js';
 
@@ -198,11 +199,13 @@ export const salesService = {
         .insert(salesOrderLines)
         .values(lines.map(({ id: _id, ...l }, i) => ({ ...l, orderId: order!.id, sequence: i + 1 })));
       await audit(tx, req, 'created', order!.id, ref(orderNo));
+      await orderChannels.create(tx, 'sales_order', order!.id, orderNo, req.auth!.adminId);
       return order!.id;
     }).catch((err: unknown) => {
       if (isUniqueViolation(err)) throw errors.conflict(`Sales order ${input.orderNo} already exists`);
       throw err;
     });
+    await orderChannels.announce('sales_order', id);
     return this.get(id);
   },
 
@@ -256,6 +259,7 @@ export const salesService = {
         if (lineId) await tx.update(salesOrderLines).set(values).where(eq(salesOrderLines.id, lineId));
         else await tx.insert(salesOrderLines).values(values);
       }
+      if (orderNo !== before.orderNo) await orderChannels.rename(tx, 'sales_order', id, orderNo);
       await audit(tx, req, 'updated', id, ref(orderNo));
     }).catch((err: unknown) => {
       if (isUniqueViolation(err)) throw errors.conflict(`Sales order ${input.orderNo} already exists`);

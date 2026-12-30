@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { JOB_STATES, STAGE_TYPES, STAGE_TYPE_LABELS, type JobState, type StageType } from '@akshar/shared';
@@ -12,22 +11,19 @@ import { EmptyState, ErrorState } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { PLANNING_KEY, planningService } from '../../services/planning.service';
 import { JobsTable, STATE_META } from './planning-parts';
 import { WorkOrderFormDialog } from './work-order-form-dialog';
 
 export function WorkOrdersPage() {
-  const [params] = useSearchParams();
-  const linked = params.get('q') ?? '';
-  const [search, setSearch] = useState(linked);
+  const [search, setSearch] = useLinkedSearch();
   const [state, setState] = useState<JobState | ''>('');
   const [stage, setStage] = useState<StageType | ''>('');
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
 
-  // The navbar search links here with ?q=, including while this page is already open.
-  useEffect(() => setSearch(linked), [linked]);
   const table = useTable([debounced, state, stage]);
 
   const listParams = { ...table.params, search: debounced, state, stage };

@@ -79,7 +79,7 @@ export const productionService = {
         order by t.open desc, ${natural(sql`w.wo_no`)}`),
       rowsOf<{ name: string }>(sql`
         select distinct operator_name as name from production_logs
-        where log_date > current_date - 180 order by 1 limit 200`),
+        where log_date > ${SHOP_TODAY} - 180 order by 1 limit 200`),
       openJobCards(),
     ]);
     return {

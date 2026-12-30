@@ -20,6 +20,7 @@ import { activitySummary } from '../../lib/activity';
 import { formatDateTime, formatDay, formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { PLANNING_KEY, planningService } from '../../services/planning.service';
+import { OrderChat } from '../chat/order-chat';
 import { WorkOrderJobCards } from '../production/work-order-job-cards';
 import { MaterialIssueForm } from '../stock/material-issue-form';
 import { StateBadge, plural, whereabouts } from './planning-parts';
@@ -122,6 +123,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
         <Button variant="outline" onClick={() => window.print()}>
           <Printer aria-hidden="true" /> Print route card
         </Button>
+        <OrderChat type="work_order" id={wo.id} />
       </div>
       <RouteCardPrint wo={wo} />
 

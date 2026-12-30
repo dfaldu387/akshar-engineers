@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -36,9 +36,9 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/use-auth';
 import { activitySummary } from '../../lib/activity';
-import { formatDateTime, formatRelative } from '../../lib/format';
+import { formatDateTime, formatRelative, shopFormat } from '../../lib/format';
 import { TONE_CLASSES, TONE_HEX, type Tone } from '../../lib/tones';
-import { ProductionSummary } from './production-summary';
+import { KpiBoard } from './kpi-board';
 import { useTheme } from '../../contexts/theme-context';
 import { cn } from '../../lib/utils';
 import { dashboardService, type DashboardRange } from '../../services/dashboard.service';
@@ -93,7 +93,44 @@ const QUICK_ACTIONS: QuickAction[] = [
   },
 ];
 
+const todayFormat = shopFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const TABS = { business: 'Business', administration: 'Administration' } as const;
+
 export function DashboardPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'administration' ? 'administration' : 'business';
+  const today = todayFormat.format(new Date());
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Dashboard" description={today} />
+      <div role="tablist" aria-label="Dashboard" className="flex gap-1 border-b border-border">
+        {Object.entries(TABS).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === tab}
+            onClick={() => setParams(id === 'business' ? {} : { tab: id }, { replace: true })}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+              id === tab
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={TABS[tab]}>
+        {tab === 'business' ? <KpiBoard /> : <Administration />}
+      </div>
+    </div>
+  );
+}
+
+/** People, roles and sign-ins. */
+function Administration() {
   const { resolved } = useTheme();
   const chart = chartPalette(resolved === 'dark');
   const [range, setRange] = useState<DashboardRange>('30d');
@@ -113,30 +150,16 @@ export function DashboardPage() {
 
   const s = summary.data;
   const loading = summary.isPending;
-  const today = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
   const quickActions = QUICK_ACTIONS.filter((a) => can(a.permission));
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Dashboard"
-        description={today}
-        actions={
-          <FilterDropdown
-            label="Date range"
-            value={range}
-            onChange={(v) => setRange(v as DashboardRange)}
-            options={RANGE_OPTIONS}
-          />
-        }
+      <FilterDropdown
+        label="Date range"
+        value={range}
+        onChange={(v) => setRange(v as DashboardRange)}
+        options={RANGE_OPTIONS}
       />
-
-      {can('planning.view') ? <ProductionSummary /> : null}
 
       {summary.isError ? (
         <ErrorState message={summary.error.message} onRetry={() => summary.refetch()} />
