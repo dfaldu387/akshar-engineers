@@ -56,7 +56,9 @@ export function StockPage() {
       ),
     },
     { key: 'metal', sort: true, header: 'Metal', cell: (l) => l.metal },
-    { key: 'batch', sort: true, header: 'Batch', cell: (l) => l.batchNo ?? '—' },
+    ...(list.data?.data.items.some((l) => l.batchNo)
+      ? [{ key: 'batch', sort: true as const, header: 'Batch', cell: (l: StockLot) => l.batchNo ?? '—' }]
+      : []),
     { key: 'heat', sort: true, header: 'Heat No.', cell: (l) => l.heatNo ?? '—' },
     {
       key: 'source',
@@ -203,6 +205,7 @@ function OpeningStockForm({ onClose }: { onClose: () => void }) {
       {(form) => (
         <div className="space-y-3">
           <ItemPicker
+            group="material"
             onPick={(i) => {
               const values = { itemCode: i.code ?? '', description: i.name, size: i.size ?? '', metal: i.metal };
               for (const [name, value] of Object.entries(values)) form.setValue(name, value, { shouldDirty: true });

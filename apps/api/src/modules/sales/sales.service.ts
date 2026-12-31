@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   ORDER_STATUSES,
   orderTotals,
@@ -148,7 +148,7 @@ export const salesService = {
       findParty(head.customerId, 'customer'),
       rowsOf<Omit<SalesOrderLine, 'workOrders'>>(sql`
         select l.id, l.part_code as "partCode", l.part_name as "partName", l.size, l.metal, l.qty, l.rate::float8 as rate,
-          l.unit_weight::float8 as "unitWeight", l.delivery_date::text as "deliveryDate", l.dispatched
+          l.unit_weight::float8 as "unitWeight", l.delivery_date::text as "deliveryDate", l.remark, l.dispatched
         from (${SALES_LINES}) l where l.order_id = ${id} order by l.sequence`),
       rowsOf<Dispatch>(sql`
         select d.id, d.line_id as "lineId", d.dispatched_on::text as "dispatchedOn", d.qty, d.weight_kg::float8 as "weightKg",
@@ -264,6 +264,21 @@ export const salesService = {
     }).catch((err: unknown) => {
       if (isUniqueViolation(err)) throw errors.conflict(`Sales order ${input.orderNo} already exists`);
       throw err;
+    });
+    return this.get(id);
+  },
+
+  /** Fills in the remark of one item from the order page, without opening the whole order for editing. */
+  async setRemark(id: string, lineId: string, remark: string | null, req: Request): Promise<SalesOrderDetail> {
+    await withTransaction(async (tx) => {
+      const order = await lockOrder(id, tx);
+      const [line] = await tx
+        .update(salesOrderLines)
+        .set({ remark })
+        .where(and(eq(salesOrderLines.id, lineId), eq(salesOrderLines.orderId, id)))
+        .returning({ partName: salesOrderLines.partName });
+      if (!line) throw errors.notFound('Item');
+      await audit(tx, req, 'updated', id, { ...ref(order.orderNo), part: line.partName });
     });
     return this.get(id);
   },

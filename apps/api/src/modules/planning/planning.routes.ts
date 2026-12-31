@@ -156,7 +156,7 @@ workOrdersRouter.post(
  * /work-orders/{id}/stages/{stageId}/actions:
  *   post:
  *     tags: [Planning]
- *     summary: Record progress on a stage (start, complete, hold, resume or reopen)
+ *     summary: Record progress on a stage (start, edit, complete, hold, resume or reopen)
  *     parameters:
  *       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
  *       - { name: stageId, in: path, required: true, schema: { type: string, format: uuid } }

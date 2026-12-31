@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { dispatchSchema, orderListQuerySchema, salesOrderSchema } from '@akshar/shared';
+import { dispatchSchema, lineRemarkSchema, orderListQuerySchema, salesOrderSchema } from '@akshar/shared';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
 import { parse } from '../../middleware/validate.js';
@@ -71,6 +71,28 @@ salesOrdersRouter.put(
   asyncRoute(async (req: Request, res: Response) =>
     sendOk(res, await salesService.update(uuidParam(req), parse(salesOrderSchema, req.body), req)),
   ),
+);
+
+/**
+ * @openapi
+ * /sales-orders/{id}/lines/{lineId}:
+ *   patch:
+ *     tags: [Sales]
+ *     summary: Set the remark of one item, printed on the sales order
+ *     parameters:
+ *       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+ *       - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Sales order }
+ *       409: { $ref: '#/components/responses/Conflict' }
+ */
+salesOrdersRouter.patch(
+  '/:id/lines/:lineId',
+  requirePermission('sales.edit'),
+  asyncRoute(async (req: Request, res: Response) => {
+    const { remark } = parse(lineRemarkSchema, req.body);
+    sendOk(res, await salesService.setRemark(uuidParam(req), uuidParam(req, 'lineId'), remark ?? null, req));
+  }),
 );
 
 /**

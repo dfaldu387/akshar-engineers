@@ -71,7 +71,16 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     'invoices.view',
     lazy(() => import('../features/invoices/invoice-page').then((m) => ({ default: m.InvoicePage }))),
   ],
-  ['/items', 'stock.view', lazy(() => import('../features/stock/items-page').then((m) => ({ default: m.ItemsPage })))],
+  [
+    '/items',
+    'stock.view',
+    lazy(() => import('../features/stock/items-page').then((m) => ({ default: m.FinishProductPage }))),
+  ],
+  [
+    '/item-master',
+    'stock.view',
+    lazy(() => import('../features/stock/items-page').then((m) => ({ default: m.ItemMasterPage }))),
+  ],
   ['/stock', 'stock.view', lazy(() => import('../features/stock/stock-page').then((m) => ({ default: m.StockPage })))],
   [
     '/stock/:lotId',

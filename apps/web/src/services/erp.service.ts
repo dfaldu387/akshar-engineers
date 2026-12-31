@@ -17,6 +17,7 @@ import type {
   MachinePlanInput,
   MachinePlanItem,
   Item,
+  ItemGroup,
   ItemInput,
   MaterialIssueDetail,
   MaterialIssueInput,
@@ -67,7 +68,7 @@ export const partyService = {
 };
 
 export const itemService = {
-  list: (params: ListParams & { type?: string }) => api.get<Item[]>('/items', params) as Page<Item>,
+  list: (params: ListParams & { group: ItemGroup; type?: string }) => api.get<Item[]>('/items', params) as Page<Item>,
   options: async () => (await api.get<Item[]>('/items/options')).data,
   save: (id: string | null, input: ItemInput) =>
     id ? api.put<Item>(`/items/${id}`, input) : api.post<Item>('/items', input),
@@ -85,6 +86,8 @@ export const salesService = {
   save: (id: string | null, input: SalesOrderInput) =>
     id ? api.put<SalesOrderDetail>(`/sales-orders/${id}`, input) : api.post<SalesOrderDetail>('/sales-orders', input),
   dispatch: (id: string, input: DispatchInput) => api.post<SalesOrderDetail>(`/sales-orders/${id}/dispatches`, input),
+  setRemark: (id: string, lineId: string, remark: string) =>
+    api.patch<SalesOrderDetail>(`/sales-orders/${id}/lines/${lineId}`, { remark }),
   removeDispatch: (id: string, dispatchId: string) =>
     api.delete<SalesOrderDetail>(`/sales-orders/${id}/dispatches/${dispatchId}`),
 };

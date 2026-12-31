@@ -28,6 +28,7 @@ import { SalesOrderPrint } from '../orders/order-prints';
 import { TotalsList } from '../orders/line-items';
 import { StateBadge } from '../planning/planning-parts';
 import { WorkOrderFormDialog } from '../planning/work-order-form-dialog';
+import { RemarkBox } from './remark-box';
 import { SalesOrderForm } from './sales-order-form';
 
 export function SalesOrderPage() {
@@ -41,6 +42,7 @@ export function SalesOrderPage() {
 function SalesOrder({ order }: { order: SalesOrderDetail }) {
   const queryClient = useQueryClient();
   const canRecord = usePermission('sales.record');
+  const canEdit = usePermission('sales.edit');
   const canRaise = usePermission('planning.create');
   const canOpenJobs = usePermission('planning.view');
   const [editing, setEditing] = useState(false);
@@ -75,7 +77,7 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
       sort: (l) => l.partName,
       header: 'Part',
       cell: (l) => (
-        <div className="min-w-44">
+        <div className="min-w-36">
           <p className="font-medium">{l.partName}</p>
           <p className="text-xs text-muted-foreground">{[l.partCode, l.size, l.metal].filter(Boolean).join(' · ')}</p>
         </div>
@@ -149,13 +151,24 @@ function SalesOrder({ order }: { order: SalesOrderDetail }) {
       ),
     },
     {
+      key: 'remark',
+      sort: (l) => l.remark,
+      header: 'Remark',
+      cell: (l) =>
+        canEdit && order.status !== 'cancelled' ? (
+          <RemarkBox orderId={order.id} line={l} />
+        ) : (
+          <span className="whitespace-pre-line">{l.remark ?? '—'}</span>
+        ),
+    },
+    {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       cell: (l) => {
         const inProduction = l.workOrders.some((w) => w.state !== 'completed' && w.state !== 'cancelled');
         if (!active) return null;
         return (
-          <div className="flex justify-end gap-1.5">
+          <div className="flex flex-col items-stretch gap-1.5">
             {canRaise && l.dispatched < l.qty && !inProduction ? (
               <Button size="sm" variant="outline" onClick={() => setRaising(l)}>
                 <ClipboardList aria-hidden="true" /> Raise work order

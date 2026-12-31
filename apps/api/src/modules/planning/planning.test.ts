@@ -129,6 +129,25 @@ describe('production planning', () => {
       expect((await sa.post(`/api/v1/work-orders/${wo.id}/cancel`)).status).toBe(409);
     });
 
+    it('corrects the entry of a stage that has started, and only that', async () => {
+      const wo = await raise({ cardDate: day(-5) });
+      const edit = { action: 'edit', startedOn: day(-1), machineNo: 'BS3', operatorName: 'NANKU', cycleTimeSec: 90 };
+      expect((await act(wo, 0, edit)).status).toBe(409);
+      await act(wo, 0, { action: 'start', startedOn: day(), machineNo: 'BS1', cycleTimeSec: 160 });
+      const res = await act(wo, 0, edit);
+      const { action: _action, ...saved } = edit;
+      expect(res.body.data.stages[0]).toMatchObject({ ...saved, status: 'in_progress' });
+      expect(res.body.data.history[0].action).toBe('work_order.stage_edit');
+      expect((await act(wo, 0, { ...edit, startedOn: day(1) })).status).toBe(400);
+      // On hold it can still be corrected, and stays on hold.
+      await act(wo, 0, { action: 'hold', reason: 'machine' });
+      expect((await act(wo, 0, { ...edit, machineNo: 'BS1' })).body.data).toMatchObject({ state: 'on_hold' });
+      await act(wo, 0, { action: 'resume' });
+      await act(wo, 0, complete());
+      expect((await act(wo, 0, edit)).status).toBe(409);
+      expect((await act(wo, 1, edit)).status).toBe(409);
+    });
+
     it('computes efficiency as the route card prints it', async () => {
       const wo = await raise();
       const res = await act(wo, 0, complete({ cycleTimeSec: 65, totalTimeMin: 135 }));
@@ -225,6 +244,7 @@ describe('production planning', () => {
       await sa.post(`/api/v1/work-orders/${a.id}/cancel`);
       expect((await board()).summary).toMatchObject({ open: 1, overdue: 0 });
       expect(await ids('state=cancelled')).toEqual(['FIND-1']);
+      expect(await ids('state=open')).toEqual(['FIND-2']);
       expect((await act(a, 0, complete())).status).toBe(409);
     });
   });

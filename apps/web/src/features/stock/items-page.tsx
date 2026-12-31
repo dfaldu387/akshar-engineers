@@ -2,7 +2,14 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { ITEM_TYPES, ITEM_TYPE_LABELS, itemSchema, type Item, type ItemInput } from '@akshar/shared';
+import {
+  ITEM_TYPE_LABELS,
+  PART_CATEGORIES,
+  itemSchema,
+  type Item,
+  type ItemGroup,
+  type ItemInput,
+} from '@akshar/shared';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { PageHeader } from '../../components/common/page-header';
 import { Pagination } from '../../components/common/pagination';
@@ -19,26 +26,62 @@ import { useLinkedSearch } from '../../hooks/use-linked-search';
 import { useTable } from '../../hooks/use-table';
 import { itemService } from '../../services/erp.service';
 
-const TYPES = ITEM_TYPES.map((value) => ({ value, label: ITEM_TYPE_LABELS[value] }));
-const FIELDS: FieldDef[] = [
-  { name: 'name', label: 'Name', required: true, wide: true, placeholder: 'e.g. 25 MM BV SOLID BALL' },
-  { name: 'type', label: 'Type', type: 'select', options: TYPES, required: true },
-  { name: 'code', label: 'Code' },
-  { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316' },
-  { name: 'size', label: 'RM size', placeholder: 'e.g. Ø34 X 115' },
-  { name: 'rawWeight', label: 'Raw weight (kg/pc)', type: 'number', step: '0.001' },
-  { name: 'finishWeight', label: 'Finish weight (kg/pc)', type: 'number', step: '0.001' },
-  { name: 'drawingNo', label: 'Drawing No.', wide: true },
-  { name: 'drawingRev', label: 'Drawing rev.' },
-  { name: 'note', label: 'Note', type: 'textarea' },
-];
+const TYPES = PART_CATEGORIES.map((value) => ({ value, label: ITEM_TYPE_LABELS[value] }));
+const TEXT = {
+  product: {
+    title: 'Finish Product',
+    description: 'Parts made and sold. Save each one once, then pick it on sales orders and work orders',
+    one: 'finish product',
+    many: 'finish products',
+    fields: [
+      { name: 'name', label: 'Name', required: true, wide: true, placeholder: 'e.g. 25 MM BV SOLID BALL' },
+      { name: 'type', label: 'Type', type: 'select', options: TYPES, required: true },
+      { name: 'code', label: 'Code' },
+      { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316' },
+      { name: 'size', label: 'RM size', placeholder: 'e.g. Ø34 X 115' },
+      { name: 'rawWeight', label: 'Raw weight (kg/pc)', type: 'number', step: '0.001' },
+      { name: 'finishWeight', label: 'Finish weight (kg/pc)', type: 'number', step: '0.001' },
+      { name: 'drawingNo', label: 'Drawing No.', wide: true },
+      { name: 'drawingRev', label: 'Drawing rev.' },
+      { name: 'note', label: 'Note', type: 'textarea' },
+    ],
+  },
+  material: {
+    title: 'Item Master',
+    description: 'Raw material that is bought. Save each one once, then pick it on purchase orders and material issues',
+    one: 'raw material',
+    many: 'raw materials',
+    fields: [
+      { name: 'name', label: 'Name', required: true, wide: true, placeholder: 'e.g. Ø48 MM BLACK BAR' },
+      { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316L' },
+      { name: 'size', label: 'Size', placeholder: 'e.g. Ø48' },
+      { name: 'code', label: 'Code' },
+      {
+        name: 'rawWeight',
+        label: 'Weight (kg/pc)',
+        type: 'number',
+        step: '0.001',
+        hint: 'Only for castings and pieces',
+      },
+      { name: 'note', label: 'Note', type: 'textarea' },
+    ],
+  },
+} satisfies Record<ItemGroup, { title: string; description: string; one: string; many: string; fields: FieldDef[] }>;
+const ALL_FIELDS = TEXT.product.fields.map((f) => f.name);
 
-function ItemForm({ item, onClose }: { item: Item | null; onClose: () => void }) {
+function ItemForm({ group, item, onClose }: { group: ItemGroup; item: Item | null; onClose: () => void }) {
+  const text = TEXT[group];
   return (
     <RecordDialog<ItemInput>
       schema={itemSchema}
-      defaults={item ?? { ...Object.fromEntries(FIELDS.map((f) => [f.name, ''])), type: 'ball', isActive: true }}
-      title={item ? `Edit ${item.name}` : 'New part or material'}
+      defaults={
+        item ?? {
+          ...Object.fromEntries(ALL_FIELDS.map((name) => [name, ''])),
+          type: group === 'material' ? 'material' : 'ball',
+          isActive: true,
+        }
+      }
+      title={item ? `Edit ${item.name}` : `New ${text.one}`}
       description={item ? 'Orders already made keep the details they were saved with.' : undefined}
       submitLabel={item ? 'Save changes' : 'Add to list'}
       size="lg"
@@ -50,7 +93,7 @@ function ItemForm({ item, onClose }: { item: Item | null; onClose: () => void })
     >
       {(form) => (
         <div className="space-y-3">
-          <FieldGrid fields={FIELDS} form={form} />
+          <FieldGrid fields={text.fields} form={form} />
           {item ? (
             <label className="flex w-fit items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" {...form.register('isActive')} />
@@ -63,14 +106,31 @@ function ItemForm({ item, onClose }: { item: Item | null; onClose: () => void })
   );
 }
 
-export function ItemsPage() {
+const TYPE_COLUMN: Column<Item> = {
+  key: 'type',
+  sort: true,
+  header: 'Type',
+  className: 'whitespace-nowrap',
+  cell: (i) => ITEM_TYPE_LABELS[i.type],
+};
+const DRAWING_COLUMN: Column<Item> = {
+  key: 'drawing',
+  sort: true,
+  header: 'Drawing No.',
+  hideBelow: 'lg',
+  cell: (i) => i.drawingNo ?? '—',
+};
+
+function ItemsPage({ group }: { group: ItemGroup }) {
+  const text = TEXT[group];
+  const isProduct = group === 'product';
   const [search, setSearch] = useLinkedSearch();
   const [type, setType] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
   const table = useTable([debounced, type, includeInactive]);
-  const params = { ...table.params, search: debounced, type: type || undefined, includeInactive };
+  const params = { ...table.params, search: debounced, group, type: type || undefined, includeInactive };
   const list = useQuery({
     queryKey: ['items', params],
     queryFn: () => itemService.list(params),
@@ -91,22 +151,22 @@ export function ItemsPage() {
     {
       key: 'size',
       sort: true,
-      header: 'RM size',
+      header: isProduct ? 'RM size' : 'Size',
       className: 'whitespace-nowrap',
       hideBelow: 'md',
       cell: (i) => i.size ?? '—',
     },
-    { key: 'type', sort: true, header: 'Type', className: 'whitespace-nowrap', cell: (i) => ITEM_TYPE_LABELS[i.type] },
+    ...(isProduct ? [TYPE_COLUMN] : []),
     { key: 'code', sort: true, header: 'Code', hideBelow: 'md', cell: (i) => i.code ?? '—' },
     {
       key: 'weight',
       sort: true,
-      header: 'Raw wt. (kg/pc)',
+      header: isProduct ? 'Raw wt. (kg/pc)' : 'Weight (kg/pc)',
       className: 'text-right tabular-nums',
       hideBelow: 'lg',
       cell: (i) => i.rawWeight?.toFixed(3) ?? '—',
     },
-    { key: 'drawing', sort: true, header: 'Drawing No.', hideBelow: 'lg', cell: (i) => i.drawingNo ?? '—' },
+    ...(isProduct ? [DRAWING_COLUMN] : []),
     {
       key: 'edit',
       header: <span className="sr-only">Actions</span>,
@@ -123,12 +183,12 @@ export function ItemsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Parts & Materials"
-        description="Save each part or material once, then pick it on orders, work orders and stock entries"
+        title={text.title}
+        description={text.description}
         actions={
           <PermissionGuard allOf={['stock.edit']}>
             <Button onClick={() => setEditing('new')}>
-              <Plus aria-hidden="true" /> New part or material
+              <Plus aria-hidden="true" /> New {text.one}
             </Button>
           </PermissionGuard>
         }
@@ -138,19 +198,21 @@ export function ItemsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Name, code, metal, size, drawing"
-            label="Search parts and materials"
+            placeholder={isProduct ? 'Name, code, metal, size, drawing' : 'Name, code, metal, size'}
+            label={`Search ${text.many}`}
           />
-          <div className="w-44">
-            <Select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>
-              {TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {isProduct ? (
+            <div className="w-44">
+              <Select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="">All types</option>
+                {TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -165,18 +227,23 @@ export function ItemsPage() {
           <ErrorState message={list.error.message} onRetry={() => list.refetch()} />
         ) : (
           <DataTable
-            caption="Parts and materials"
+            caption={text.title}
             columns={columns}
             rows={list.data?.data ?? []}
             rowKey={(i) => i.id}
             isLoading={list.isPending}
             sorting={table.sorting}
-            emptyState={<EmptyState title={debounced || type ? 'Nothing matches' : 'No parts or materials yet'} />}
+            emptyState={<EmptyState title={debounced || type ? 'Nothing matches' : `No ${text.many} yet`} />}
           />
         )}
         {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}
       </Card>
-      {editing ? <ItemForm item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? (
+        <ItemForm group={group} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+      ) : null}
     </div>
   );
 }
+
+export const FinishProductPage = () => <ItemsPage group="product" />;
+export const ItemMasterPage = () => <ItemsPage group="material" />;

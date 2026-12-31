@@ -168,14 +168,20 @@ export function ReportsPage() {
       <Register
         {...shared}
         rows={rows}
-        columns={PURCHASE_COLUMNS}
+        columns={PURCHASE_COLUMNS.filter(
+          (c) => !c.header.startsWith('Challan') || rows.some((r) => r.challanNo || r.challanKg !== null),
+        )}
         facts={[
           ['Items received', formatNumber(rows.length)],
           ['Weight received', `${formatNumber(rows.reduce((n, r) => n + (r.receivedKg ?? 0), 0))} kg`],
-          [
-            'Short against challan',
-            both.length ? `${both.reduce((n, r) => n + r.challanKg! - r.receivedKg!, 0).toFixed(3)} kg` : '–',
-          ],
+          ...(both.length
+            ? ([
+                [
+                  'Short against challan',
+                  `${both.reduce((n, r) => n + r.challanKg! - r.receivedKg!, 0).toFixed(3)} kg`,
+                ],
+              ] satisfies Array<[string, string]>)
+            : []),
           ['Value', `₹ ${formatMoney(rows.reduce((n, r) => n + r.value, 0))}`],
         ]}
       />

@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
 import { ITEM_TYPES, ITEM_TYPE_LABELS, type Item, type ItemInput, type ItemListQuery } from '@akshar/shared';
 import { db, withTransaction } from '../../database/db.js';
 import { items } from '../../database/schema.js';
@@ -31,6 +31,7 @@ export const itemsService = {
     const where = and(
       q.includeInactive ? undefined : eq(items.isActive, true),
       q.type ? eq(items.type, q.type) : undefined,
+      q.group ? (q.group === 'material' ? eq : ne)(items.type, 'material') : undefined,
       matches(
         q.search,
         sql`${items.name}`,

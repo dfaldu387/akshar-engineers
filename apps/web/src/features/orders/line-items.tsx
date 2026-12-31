@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useFieldArray, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
-import { orderTotals, type Item } from '@akshar/shared';
+import { orderTotals, type Item, type ItemGroup } from '@akshar/shared';
 import { FieldInput, errorAt, type FieldDef } from '../../components/common/record-dialog';
 import { ItemPicker } from '../../components/common/item-picker';
 import { Button } from '../../components/ui/button';
@@ -22,7 +22,7 @@ export function LineItems({
   amountOf,
   title = 'Items',
   fromItem,
-  madeHereOnly,
+  itemGroup = 'product',
 }: {
   form: UseFormReturn<FieldValues>;
   columns: LineColumn[];
@@ -30,9 +30,9 @@ export function LineItems({
   /** Adds an Amount column when given. */
   amountOf?: (line: FieldValues) => number;
   title?: string;
-  /** Offers the saved parts and materials; the values fill a new row. */
+  /** Offers the saved items of `itemGroup`; the values fill a new row. */
   fromItem?: (item: Item) => FieldValues;
-  madeHereOnly?: boolean;
+  itemGroup?: ItemGroup;
 }) {
   const titleId = useId();
   // `id` is the saved line's own id, so the array's React key goes under another name.
@@ -56,7 +56,7 @@ export function LineItems({
         <Button type="button" variant="outline" size="sm" onClick={() => append(blank(), { shouldFocus: false })}>
           <Plus aria-hidden="true" /> Add item
         </Button>
-        {fromItem ? <ItemPicker onPick={addSaved} madeHereOnly={madeHereOnly} /> : null}
+        {fromItem ? <ItemPicker group={itemGroup} onPick={addSaved} /> : null}
       </div>
       <div className="relative overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">

@@ -16,7 +16,8 @@ import { productionService, type JobCardAction } from '../../services/erp.servic
 import { InfoGrid, Section } from '../orders/order-parts';
 import { JobCardForm } from './job-card-form';
 import { JobCardBadge, JobCardProgress } from './job-card-parts';
-import { Efficiency, LogDialog, PRODUCTION_OPTIONS } from './production-log-page';
+import { PRODUCTION_OPTIONS } from './production-fields';
+import { Efficiency, LogDialog } from './production-log-page';
 
 const LOG_COLUMNS: Column<ProductionLogEntry>[] = [
   {
@@ -189,7 +190,7 @@ export function JobCardPage() {
             ['Metal', c.metal],
             ['Size', c.size],
             ['Drawing', [c.drawingNo, c.drawingRev && `rev. ${c.drawingRev}`].filter(Boolean).join(', ')],
-            ['Batch / heat', [c.batchNo, c.heatNo].filter(Boolean).join(' / ')],
+            [c.batchNo ? 'Batch / heat' : 'Heat No.', [c.batchNo, c.heatNo].filter(Boolean).join(' / ')],
           ]}
         />
       </Section>
@@ -268,7 +269,7 @@ function JobCardPrint({ card: c }: { card: JobCardDetail }) {
     ['Part Code', c.partCode],
     ['Drawing', [c.drawingNo, c.drawingRev && `Rev. ${c.drawingRev}`].filter(Boolean).join(', ')],
     ['Metal / Size', [c.metal, c.size].filter(Boolean).join(' / ')],
-    ['Batch No.', c.batchNo],
+    ...(c.batchNo ? ([['Batch No.', c.batchNo]] satisfies Array<[string, string]>) : []),
     ['Heat No.', c.heatNo],
     ['Operation', [c.stageName, c.setup && `Setup ${c.setup}`].filter(Boolean).join(', ')],
     ['Machine', c.machineCode],

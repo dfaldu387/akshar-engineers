@@ -28,12 +28,8 @@ import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { productionService } from '../../services/erp.service';
 import { MachineForm } from './machine-form';
-import { PROCESS_LABELS, machineField, workOrderField } from './production-fields';
-
-export const PRODUCTION_OPTIONS = {
-  queryKey: ['production', 'options'],
-  queryFn: () => productionService.options(),
-};
+import { OperatorForm } from './operator-form';
+import { PROCESS_LABELS, PRODUCTION_OPTIONS, machineField, operatorField, workOrderField } from './production-fields';
 
 export function Efficiency({ value }: { value: number | null }) {
   if (value === null) return <>—</>;
@@ -366,6 +362,7 @@ export function LogDialog({
 }) {
   const canAddMachine = usePermission('production.edit');
   const [addingMachine, setAddingMachine] = useState(false);
+  const [addingOperator, setAddingOperator] = useState(false);
   const machines = (options?.machines ?? []).filter((m) => m.isActive || m.id === entry?.machineId);
   const cards = options?.jobCards ?? [];
   const cardChoices = cards.map((c) => ({
@@ -376,16 +373,10 @@ export function LogDialog({
   if (entry?.jobCardId && !cards.some((c) => c.id === entry.jobCardId)) {
     cardChoices.unshift({ value: entry.jobCardId, label: `${entry.jobCardNo} · ${entry.woNo}` });
   }
-  const fields: FieldDef[] = [
+  const fieldsFor = (operator: unknown): FieldDef[] => [
     { name: 'logDate', label: 'Date', type: 'date', required: true },
     machineField(machines, canAddMachine ? () => setAddingMachine(true) : undefined),
-    {
-      name: 'operatorName',
-      label: 'Operator',
-      required: true,
-      wide: true,
-      suggestions: (options?.operators ?? []).map((value) => ({ value })),
-    },
+    { ...operatorField(options?.operators, operator, () => setAddingOperator(true)), required: true, wide: true },
     workOrderField(options?.workOrders, entry?.woNo ?? draft.woNo),
     { name: 'setup', label: 'Setup' },
     { name: 'cycleTimeSec', label: 'Cycle time (sec)', type: 'number', required: true },
@@ -455,11 +446,17 @@ export function LogDialog({
                 </Select>
               </FormField>
             ) : null}
-            <FieldGrid fields={fields} form={form} />
+            <FieldGrid fields={fieldsFor(v.operatorName)} form={form} />
             {addingMachine ? (
               <MachineForm
                 onSaved={(m) => form.setValue('machineId', m.id, { shouldDirty: true, shouldValidate: true })}
                 onClose={() => setAddingMachine(false)}
+              />
+            ) : null}
+            {addingOperator ? (
+              <OperatorForm
+                onSaved={(name) => form.setValue('operatorName', name, { shouldDirty: true, shouldValidate: true })}
+                onClose={() => setAddingOperator(false)}
               />
             ) : null}
             <p role="status" className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm tabular-nums">

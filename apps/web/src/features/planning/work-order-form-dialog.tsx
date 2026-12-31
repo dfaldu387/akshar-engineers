@@ -74,14 +74,14 @@ const SECTIONS: Array<{ title: string; fields: Field[] }> = [
     title: ISSUED,
     fields: [
       { name: 'materialDescription', label: 'Material description', wide: true },
-      { name: 'batchNo', label: 'Batch No.' },
       { name: 'heatNo', label: 'Heat No.' },
       { name: 'issuedKg', label: 'Issued (kg)', type: 'number', step: '0.001' },
       { name: 'issuedNos', label: 'Issued (nos)', type: 'number' },
     ],
   },
 ];
-const FIELD_NAMES = [...SECTIONS.flatMap((s) => s.fields.map((f) => f.name)), 'remarks' as const];
+/** `batchNo` has no box any more. It is still sent, so that editing an older card keeps its number. */
+const FIELD_NAMES = [...SECTIONS.flatMap((s) => s.fields.map((f) => f.name)), 'batchNo' as const, 'remarks' as const];
 
 /** Raises a work order, optionally for an item on a sales order, or edits the header of an existing one. */
 export function WorkOrderFormDialog({
@@ -151,7 +151,7 @@ export function WorkOrderFormDialog({
     >
       <div className="space-y-5">
         <ItemPicker
-          madeHereOnly
+          group="product"
           onPick={(i) => {
             const values = {
               partName: i.name,

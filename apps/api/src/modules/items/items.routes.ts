@@ -13,7 +13,7 @@ import { itemsService } from './items.service.js';
  * /items:
  *   get:
  *     tags: [Stock]
- *     summary: Parts and materials list (GET /items/options returns every active one)
+ *     summary: Finish products and raw materials, by `group` (GET /items/options returns every active one)
  *     responses:
  *       200: { description: Paginated parts and materials }
  *   post:

@@ -8,9 +8,9 @@ import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { formatNumber, shopToday } from '../../lib/format';
 import { productionService } from '../../services/erp.service';
-import { PRODUCTION_OPTIONS } from './production-log-page';
 import { MachineForm } from './machine-form';
-import { machineField, workOrderField } from './production-fields';
+import { OperatorForm } from './operator-form';
+import { PRODUCTION_OPTIONS, machineField, operatorField, workOrderField } from './production-fields';
 import { usePermission } from '../../hooks/use-auth';
 
 const BLANK = {
@@ -70,6 +70,7 @@ function JobCardFields({
 }) {
   const canAddMachine = usePermission('production.edit');
   const [addingMachine, setAddingMachine] = useState(false);
+  const [addingOperator, setAddingOperator] = useState(false);
   const options = useQuery(PRODUCTION_OPTIONS);
   const text = (name: string) => String(form.watch(name) ?? '').trim();
   const woNo = useDebouncedValue(text('woNo'), 300).toUpperCase();
@@ -124,11 +125,7 @@ function JobCardFields({
           },
         ] as FieldDef[])),
     machineField(machines, canAddMachine ? () => setAddingMachine(true) : undefined),
-    {
-      name: 'operatorName',
-      label: 'Operator',
-      suggestions: (options.data?.operators ?? []).map((value) => ({ value })),
-    },
+    operatorField(options.data?.operators, form.watch('operatorName'), () => setAddingOperator(true)),
     { name: 'setup', label: 'Setup' },
     { name: 'issuedOn', label: 'Issue date', type: 'date', required: true },
     { name: 'qty', label: 'Quantity', type: 'number', required: true },
@@ -142,6 +139,12 @@ function JobCardFields({
         <MachineForm
           onSaved={(m) => form.setValue('machineId', m.id, { shouldDirty: true, shouldValidate: true })}
           onClose={() => setAddingMachine(false)}
+        />
+      ) : null}
+      {addingOperator ? (
+        <OperatorForm
+          onSaved={(name) => form.setValue('operatorName', name, { shouldDirty: true, shouldValidate: true })}
+          onClose={() => setAddingOperator(false)}
         />
       ) : null}
       {!card && woNo && (j || job.isError) ? (

@@ -28,6 +28,7 @@ const ACTION_LABELS: Record<string, string> = {
   'work_order.updated': 'Edited details',
   'work_order.cancelled': 'Cancelled work order',
   'work_order.stage_start': 'Started',
+  'work_order.stage_edit': 'Edited',
   'work_order.stage_complete': 'Completed',
   'work_order.stage_hold': 'Held',
   'work_order.stage_resume': 'Resumed',

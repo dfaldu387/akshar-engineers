@@ -11,12 +11,12 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 
 ## Features
 
-- **Production planning** – work orders follow a route (cutting, turning, milling, outsource, inspection, dispatch). The planning board shows which stage each job is in, for how long, and flags it as stuck once it exceeds that stage's day limit. Each work order is a digital route card (F/PRD/04) with start, complete, hold, resume and reopen.
+- **Production planning** – work orders (the **WIP** page) follow a route (cutting, turning, milling, outsource, inspection, dispatch). The planning board shows which stage each job is in, for how long, and flags it as stuck once it exceeds that stage's day limit. Each work order is a digital route card (F/PRD/04) with start, complete, hold, resume and reopen.
 - **Authentication** – login, forgot/reset password, access JWT (15 min) with rotating refresh sessions (7-day sliding), HttpOnly cookies, CSRF double-submit protection, account lockout after repeated failures, login rate limiting, login history.
 - **Profile** – personal information, avatar upload (PNG/JPEG/WebP, magic-byte checked), password change (signs out other sessions), session list with revoke, account activity.
-- **Sales** – customers and sales orders (Order Acceptance, F/MKT/08) with GST, totals and printing. Goods are dispatched against each item, either directly or by raising a work order: completing its Dispatch stage records the dispatch on the order.
-- **Purchase** – suppliers, purchase orders (F/PUR/01) and goods receipts by batch and heat number. One receipt may cover several orders. Status and balances are always worked out from what was received.
-- **Parts & Materials** – each part or material is saved once (name, metal, size, code, weights, drawing) and picked on sales orders, purchase orders, work orders and opening stock. Orders keep their own copy, so editing the list never changes them.
+- **Sales** – customers and sales orders (Order Acceptance, F/MKT/08) with GST, totals, a remark for each item and printing. Goods are dispatched against each item, either directly or by raising a work order: completing its Dispatch stage records the dispatch on the order.
+- **Purchase** – suppliers, purchase orders (F/PUR/01) and goods receipts by heat number. One receipt may cover several orders. Status and balances are always worked out from what was received.
+- **Finish Product** (under Sales) and **Item Master** (under Purchase, raw material only) – each part or material is saved once (name, metal, size, code, weights, drawing). Products are picked on sales and work orders, raw material on purchase orders, material issues and opening stock. Orders keep their own copy, so editing the list never changes them.
 - **Material stock** – every batch and heat in the store with its balance in kg and nos. Goods receipts add to it; material already in the store is entered as opening stock; a physical count corrects it and records the difference. Balances are derived from the movements and can never go below zero.
 - **Material issue** – material issued to a work order, and surplus returned, on numbered slips. The "Issued Material Details" of the route card fill in from the slips. A goods receipt cannot be cancelled while its material is in use.
 - **Tax invoices** – raised from dispatches that have not been billed, one customer and GST rate per invoice, with HSN codes and three marked copies for printing. Numbers continue in the style of the last invoice of the financial year. An invoice cannot be edited, only cancelled, which frees its dispatches. E-invoice (IRN) and e-way bill portals are not connected; the e-way bill number is typed in.
@@ -79,7 +79,7 @@ Optional sample work orders (marked `DEMO-`, plus two transcribed from real rout
 
 ```bash
 npm run db:seed-demo
-npm run db:seed-items               # Parts & Materials list from the client's documents (real data, also for live)
+npm run db:seed-items               # Finish Product and Item Master lists from the client's documents (real data, also for live)
 npm run db:import-sheets -- "<folder>"  # checks the client's Excel data sheets; add --apply to save them (real data, also for live)
 npm run db:import-jobs               # checks jobs R-2140 and R-2971 from the client's PDFs; add -- --apply to save them (real data, also for live)
 npm run db:seed-demo-orders          # sales, purchase, stock and production samples; run after db:seed-demo

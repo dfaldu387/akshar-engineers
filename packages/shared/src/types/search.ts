@@ -4,6 +4,7 @@ export const SEARCH_KINDS = [
   'sales_orders',
   'customers',
   'items',
+  'materials',
   'purchase_orders',
   'suppliers',
   'invoices',

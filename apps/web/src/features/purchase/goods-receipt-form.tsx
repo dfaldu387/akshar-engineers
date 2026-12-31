@@ -14,7 +14,7 @@ function balance(l: OpenPurchaseLine): string {
     ? `${Number(((l.qtyKg ?? 0) - l.receivedKg).toFixed(3))} kg due`
     : `${(l.qtyNos ?? 0) - l.receivedNos} nos due`;
 }
-const blankLine = () => ({ poLineId: '', batchNo: '', heatNo: '', qtyNos: '', challanKg: '', qtyKg: '' });
+const blankLine = () => ({ poLineId: '', heatNo: '', qtyNos: '', qtyKg: '' });
 
 export function GoodsReceiptForm({ supplierId = '', onClose }: { supplierId?: string; onClose: () => void }) {
   const navigate = useNavigate();
@@ -25,14 +25,13 @@ export function GoodsReceiptForm({ supplierId = '', onClose }: { supplierId?: st
         grnNo: '',
         grnDate: shopToday(),
         supplierId,
-        challanNo: '',
-        challanDate: '',
         invoiceNo: '',
+        invoiceDate: '',
         note: '',
         lines: [blankLine()],
       }}
       title="New goods receipt"
-      description="Add one row per batch or heat. A delivery may cover several purchase orders."
+      description="Add one row per heat. A delivery may cover several purchase orders."
       submitLabel="Save receipt"
       size="xl"
       onClose={onClose}
@@ -74,9 +73,8 @@ function ReceiptFields({ form }: { form: UseFormReturn<FieldValues> }) {
       placeholder: suppliers.isPending ? 'Loading…' : 'Choose a supplier',
       options: (suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
     },
-    { name: 'challanNo', label: 'Challan No.' },
-    { name: 'challanDate', label: 'Challan date', type: 'date' },
     { name: 'invoiceNo', label: 'Invoice No.' },
+    { name: 'invoiceDate', label: 'Invoice date', type: 'date' },
   ];
   const columns: LineColumn[] = [
     {
@@ -91,10 +89,8 @@ function ReceiptFields({ form }: { form: UseFormReturn<FieldValues> }) {
         label: [l.poNo, l.description, l.size, l.metal, balance(l)].filter(Boolean).join(' · '),
       })),
     },
-    { name: 'batchNo', label: 'Batch', width: 'w-24' },
     { name: 'heatNo', label: 'Heat No.', width: 'w-24' },
     { name: 'qtyNos', label: 'Nos', type: 'number', width: 'w-20' },
-    { name: 'challanKg', label: 'Challan kg', type: 'number', step: '0.001', width: 'w-24' },
     { name: 'qtyKg', label: 'Received kg', type: 'number', step: '0.001', width: 'w-24' },
   ];
   return (

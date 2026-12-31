@@ -64,7 +64,8 @@ export type WorkOrderUpdateInput = z.infer<typeof workOrderUpdateSchema>;
 
 export const workOrderListQuerySchema = pageQuerySchema.extend({
   search: z.string().trim().max(100).optional().default(''),
-  state: z.enum(JOB_STATES).optional(),
+  /** `open`: work in progress, everything not dispatched or cancelled. */
+  state: z.enum([...JOB_STATES, 'open']).optional(),
   stage: z.enum(STAGE_TYPES).optional(),
 });
 export type WorkOrderListQuery = z.infer<typeof workOrderListQuerySchema>;
@@ -78,6 +79,8 @@ const resourceFields = {
 
 export const stageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('start'), startedOn: date, ...resourceFields }),
+  /** Corrects what was entered at the start, while the stage is still open. */
+  z.object({ action: z.literal('edit'), startedOn: date, ...resourceFields }),
   z
     .object({
       action: z.literal('complete'),

@@ -180,7 +180,8 @@ export const planningService = {
         sql`(j.wo_no ilike ${term} or j.part_name ilike ${term} or j.customer_code ilike ${term} or j.po_no ilike ${term})`,
       );
     }
-    if (q.state) where.push(sql`j.state = ${q.state}`);
+    if (q.state === 'open') where.push(sql`j.state not in ('completed', 'cancelled')`);
+    else if (q.state) where.push(sql`j.state = ${q.state}`);
     if (q.stage) where.push(sql`j.stage_type = ${q.stage} and j.state <> 'cancelled'`);
     const { items, total } = await findStandings({
       where: sql.join(where, sql` and `),
@@ -377,6 +378,13 @@ export const planningService = {
           checkStart(input.startedOn);
           const { action: _action, ...fields } = input;
           patch = { ...fields, status: 'in_progress' };
+          break;
+        }
+        case 'edit': {
+          if (!stage.startedOn) throw errors.conflict(`${stage.name} has not started yet`);
+          checkStart(input.startedOn);
+          const { action: _action, ...fields } = input;
+          patch = fields;
           break;
         }
         case 'complete': {

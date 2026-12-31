@@ -25,9 +25,8 @@ import { Dialog, DialogBody, DialogContent, DialogHeader } from '../../component
 import { usePermission } from '../../hooks/use-auth';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { productionService } from '../../services/erp.service';
-import { PRODUCTION_OPTIONS } from './production-log-page';
 import { MachineForm } from './machine-form';
-import { PROCESS_LABELS, machineField, workOrderField } from './production-fields';
+import { PROCESS_LABELS, PRODUCTION_OPTIONS, machineField, workOrderField } from './production-fields';
 
 const formatMoment = (local: string) => `${formatDay(local.slice(0, 10))} ${local.slice(11, 16)}`;
 

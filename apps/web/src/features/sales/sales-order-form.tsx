@@ -16,6 +16,7 @@ const COLUMNS: LineColumn[] = [
   { name: 'deliveryDate', label: 'Delivery', type: 'date', width: 'w-32' },
   { name: 'qty', label: 'Qty', type: 'number', width: 'w-20', required: true },
   { name: 'rate', label: 'Rate (₹)', type: 'number', step: '0.01', width: 'w-24', required: true },
+  { name: 'remark', label: 'Remark', width: 'w-40' },
 ];
 const blankLine = () => ({ ...Object.fromEntries(COLUMNS.map((c) => [c.name, ''])), id: '' });
 
@@ -83,7 +84,6 @@ export function SalesOrderForm({ order, onClose }: { order?: SalesOrderDetail; o
               form={form}
               columns={COLUMNS}
               blank={blankLine}
-              madeHereOnly
               fromItem={(i) => ({
                 partCode: i.code ?? '',
                 partName: i.name,

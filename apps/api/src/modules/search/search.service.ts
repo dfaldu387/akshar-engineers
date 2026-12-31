@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import {
   ITEM_TYPE_LABELS,
   SEARCH_KINDS,
+  type ItemGroup,
   type PermissionKey,
   type SearchGroup,
   type SearchHit,
@@ -39,6 +40,16 @@ const hits = <T extends { id: string }>(
   hit: (row: T) => Omit<Hit, 'id'>,
 ) => ({ total: list.meta.total, hits: list.items.map((row) => ({ id: row.id, ...hit(row) })) });
 
+const itemsIn = (group: ItemGroup): Source => ({
+  needs: 'stock.view',
+  find: async (q) =>
+    hits(await itemsService.list({ ...q, group, includeInactive: false }), (i) => ({
+      title: i.name,
+      detail: text(group === 'product' && ITEM_TYPE_LABELS[i.type], i.metal, i.size, i.code),
+      code: i.code,
+    })),
+});
+
 /** The lists of the pages do the searching, so "see all" always shows the same records. */
 const SOURCES: Record<SearchKind, Source> = {
   work_orders: {
@@ -67,15 +78,8 @@ const SOURCES: Record<SearchKind, Source> = {
         code: p.code,
       })),
   },
-  items: {
-    needs: 'stock.view',
-    find: async (q) =>
-      hits(await itemsService.list({ ...q, includeInactive: false }), (i) => ({
-        title: i.name,
-        detail: text(ITEM_TYPE_LABELS[i.type], i.metal, i.size, i.code),
-        code: i.code,
-      })),
-  },
+  items: itemsIn('product'),
+  materials: itemsIn('material'),
   purchase_orders: {
     needs: 'purchase.view',
     find: async (q) =>

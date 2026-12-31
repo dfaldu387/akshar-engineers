@@ -451,6 +451,7 @@ export const salesOrderLines = pgTable(
     rate: money('rate').notNull(),
     unitWeight: weight('unit_weight'),
     deliveryDate: date('delivery_date'),
+    remark: varchar('remark', { length: 500 }),
   },
   (t) => [
     index('sales_order_lines_order_idx').on(t.orderId, t.sequence),
@@ -549,6 +550,7 @@ export const goodsReceipts = pgTable(
     challanNo: varchar('challan_no', { length: 60 }),
     challanDate: date('challan_date'),
     invoiceNo: varchar('invoice_no', { length: 60 }),
+    invoiceDate: date('invoice_date'),
     note: text('note'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     createdBy: createdBy(),

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Search } from 'lucide-react';
-import { ITEM_TYPE_LABELS, type Item } from '@akshar/shared';
+import { ITEM_TYPE_LABELS, itemGroupOf, type Item, type ItemGroup } from '@akshar/shared';
 import { itemService } from '../../services/erp.service';
 import { cn } from '../../lib/utils';
 import { Input } from '../ui/input';
@@ -10,8 +10,13 @@ const GAP = 4;
 const MAX_HEIGHT = 300;
 const detailsOf = (i: Item) => [i.metal, i.size, i.code].filter(Boolean).join(' · ');
 
-/** Finds a saved part or material and hands it to the form, which fills in its own fields. */
-export function ItemPicker({ onPick, madeHereOnly }: { onPick: (item: Item) => void; madeHereOnly?: boolean }) {
+const TEXT = {
+  product: { label: 'Pick a finish product', none: 'No saved product matches. You can type it by hand.' },
+  material: { label: 'Pick from Item Master', none: 'No raw material matches.' },
+};
+
+/** Finds a saved product or raw material and hands it to the form, which fills in its own fields. */
+export function ItemPicker({ group, onPick }: { group: ItemGroup; onPick: (item: Item) => void }) {
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -19,7 +24,7 @@ export function ItemPicker({ onPick, madeHereOnly }: { onPick: (item: Item) => v
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const query = useQuery({ queryKey: ['items', 'options'], queryFn: itemService.options });
-  const items = (query.data ?? []).filter((i) => !madeHereOnly || i.type !== 'material');
+  const items = (query.data ?? []).filter((i) => itemGroupOf(i.type) === group);
   // Every word must appear, in any order: "gland ss410" finds the gland in that metal.
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const found = items.filter((i) => {
@@ -103,13 +108,13 @@ export function ItemPicker({ onPick, madeHereOnly }: { onPick: (item: Item) => v
       />
       <Input
         role="combobox"
-        aria-label="Pick a saved part"
+        aria-label={TEXT[group].label}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={open && found[active] ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        placeholder="Pick a saved part: search name, metal or size"
+        placeholder={`${TEXT[group].label}: search name, metal or size`}
         className="pl-8 pr-8"
         value={text}
         onClick={() => (open ? undefined : show())}
@@ -130,7 +135,7 @@ export function ItemPicker({ onPick, madeHereOnly }: { onPick: (item: Item) => v
           id={listId}
           popover="manual"
           role="listbox"
-          aria-label="Saved parts"
+          aria-label="Saved items"
           // Keeps the cursor in the box, so a click on the list or its scroll bar does not close it.
           onMouseDown={(e) => e.preventDefault()}
           className="fixed inset-auto m-0 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-overlay"
@@ -155,9 +160,7 @@ export function ItemPicker({ onPick, madeHereOnly }: { onPick: (item: Item) => v
               <span className="shrink-0 text-xs text-muted-foreground">{ITEM_TYPE_LABELS[item.type]}</span>
             </div>
           ))}
-          {found.length ? null : (
-            <p className="px-2.5 py-2 text-sm text-muted-foreground">No saved part matches. You can type it by hand.</p>
-          )}
+          {found.length ? null : <p className="px-2.5 py-2 text-sm text-muted-foreground">{TEXT[group].none}</p>}
         </div>
       ) : null}
     </div>

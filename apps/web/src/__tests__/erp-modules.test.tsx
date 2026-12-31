@@ -119,16 +119,16 @@ describe('sales order form', () => {
     mockApi({ '/customers/options': [PNEUCON], '/items/options': [gland, bar] });
     show(<SalesOrderForm onClose={vi.fn()} />);
     const user = userEvent.setup();
-    const picker = await screen.findByRole('combobox', { name: 'Pick a saved part' });
+    const picker = await screen.findByRole('combobox', { name: 'Pick a finish product' });
     await user.click(picker);
-    // Bought material is not sold.
+    // Raw material is not sold.
     expect(screen.getAllByRole('option', { name: /SS410/ })).toHaveLength(1);
     await user.click(screen.getByRole('option', { name: /GLAND/ }));
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Part name, item 1')).toHaveValue('32 FB/40 RP GLAND');
     expect(screen.getByLabelText('Wt./pc (kg), item 1')).toHaveValue(0.042);
     await user.type(picker, 'ball');
-    expect(screen.getByText(/No saved part matches/)).toBeInTheDocument();
+    expect(screen.getByText(/No saved product matches/)).toBeInTheDocument();
     await user.clear(picker);
     await user.type(picker, 'ss410 gland{Enter}');
     expect(picker).toHaveValue('');
@@ -441,20 +441,19 @@ it('puts the new pages in the menu and trail by permission', () => {
   const menu = (...held: string[]) =>
     visibleNav(NAV_ITEMS, (...p) => p.every((x) => held.includes(x))).map((i) => [i.id, i.children?.map((c) => c.id)]);
   expect(menu('production.view')).toEqual([['production', ['job-cards', 'production-log', 'machine-plan']]]);
-  // Work orders are listed under Sales, the board that tracks them under Production.
-  expect(menu('planning.view')).toEqual([
-    ['sales', ['work-orders']],
-    ['production', ['planning']],
-  ]);
-  expect(buildCrumbs('/work-orders').map((c) => c.label)).toEqual(['Sales', 'Work Orders']);
+  expect(menu('planning.view')).toEqual([['production', ['planning', 'work-orders']]]);
+  expect(buildCrumbs('/work-orders').map((c) => c.label)).toEqual(['Production', 'WIP']);
+  expect(buildCrumbs('/items').map((c) => c.label)).toEqual(['Sales', 'Finish Product']);
+  expect(buildCrumbs('/item-master').map((c) => c.label)).toEqual(['Purchase', 'Item Master']);
   expect(buildCrumbs('/job-cards/abc').map((c) => c.label)).toEqual(['Production', 'Job Cards', 'Details']);
   expect(menu('sales.view', 'reports.view')).toEqual([
     ['sales', ['customers', 'sales-orders']],
     ['reports', undefined],
   ]);
   expect(menu('stock.view', 'invoices.view')).toEqual([
-    ['sales', ['invoices']],
-    ['store', ['items', 'stock', 'material-issues']],
+    ['sales', ['items', 'invoices']],
+    ['purchase', ['item-master']],
+    ['store', ['stock', 'material-issues']],
   ]);
   expect(buildCrumbs('/goods-receipts/abc').map((c) => c.label)).toEqual(['Purchase', 'Goods Receipts', 'Details']);
   expect(activitySummary('goods_receipt.created', { ref: 'GRN/26-27/470' })).toBe('Received goods · GRN/26-27/470');

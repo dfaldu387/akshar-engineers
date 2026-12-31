@@ -45,7 +45,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
   const canOpenSales = usePermission('sales.view');
   const canOpenStock = usePermission('stock.view');
   const [material, setMaterial] = useState<'issue' | 'return' | null>(null);
-  const [dialog, setDialog] = useState<FormAction | 'edit' | 'cancel' | null>(null);
+  const [dialog, setDialog] = useState<FormAction | 'details' | 'cancel' | null>(null);
 
   const refresh = () => queryClient.invalidateQueries();
   const act = useMutation({
@@ -54,6 +54,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
     onSuccess: (_res, { stage, input }) => {
       const done = {
         start: 'started',
+        edit: 'updated',
         complete: 'completed',
         hold: 'put on hold',
         resume: 'resumed',
@@ -114,7 +115,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
               </Button>
             </PermissionGuard>
             <PermissionGuard allOf={['planning.edit']}>
-              <Button variant="outline" onClick={() => setDialog('edit')}>
+              <Button variant="outline" onClick={() => setDialog('details')}>
                 <Pencil aria-hidden="true" /> Edit details
               </Button>
             </PermissionGuard>
@@ -199,7 +200,11 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
             </Button>
           ) : null}
         </CardHeader>
-        <ProcessTable stages={wo.stages} currentId={current?.id} />
+        <ProcessTable
+          stages={wo.stages}
+          currentId={current?.id}
+          onEdit={canRecord && current?.startedOn ? () => setDialog('edit') : undefined}
+        />
       </Card>
 
       <WorkOrderJobCards wo={wo} canIssue={open} />
@@ -243,7 +248,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
             </Info>
             <Info label="Finish weight">{wo.finishWeight === null ? null : `${wo.finishWeight} kg`}</Info>
             <Info label="Material issued">{wo.materialDescription}</Info>
-            <Info label="Batch No.">{wo.batchNo}</Info>
+            {wo.batchNo ? <Info label="Batch No.">{wo.batchNo}</Info> : null}
             <Info label="Heat No.">{wo.heatNo}</Info>
             <Info label="Issued weight">{wo.issuedKg === null ? null : `${wo.issuedKg} kg`}</Info>
             <Info label="Issued nos">{wo.issuedNos === null ? null : formatNumber(wo.issuedNos)}</Info>
@@ -297,7 +302,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
         </Card>
       </div>
 
-      {current && (dialog === 'start' || dialog === 'complete' || dialog === 'hold') ? (
+      {current && (dialog === 'start' || dialog === 'edit' || dialog === 'complete' || dialog === 'hold') ? (
         <StageActionDialog
           workOrder={wo}
           stage={current}
@@ -306,7 +311,7 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
           onClose={() => setDialog(null)}
         />
       ) : null}
-      {dialog === 'edit' ? <WorkOrderFormDialog workOrder={wo} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'details' ? <WorkOrderFormDialog workOrder={wo} onClose={() => setDialog(null)} /> : null}
       <ConfirmDialog
         open={dialog === 'cancel'}
         onOpenChange={(o) => !o && setDialog(null)}
@@ -392,7 +397,16 @@ const HEADINGS: Array<[label: string, numeric?: boolean]> = [
 ];
 
 /** The Process Details grid of the paper route card. */
-function ProcessTable({ stages, currentId }: { stages: WorkOrderStage[]; currentId?: string }) {
+function ProcessTable({
+  stages,
+  currentId,
+  onEdit,
+}: {
+  stages: WorkOrderStage[];
+  currentId?: string;
+  /** Corrects the entry of the current stage. Left out when there is nothing to correct. */
+  onEdit?: () => void;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1000px] text-left text-sm">
@@ -432,6 +446,11 @@ function ProcessTable({ stages, currentId }: { stages: WorkOrderStage[]; current
               <tr key={s.id} className={s.id === currentId ? 'bg-accent' : undefined}>
                 <th scope="row" className="whitespace-nowrap px-3 py-1.5 font-semibold">
                   {s.name}
+                  {onEdit && s.id === currentId ? (
+                    <Button variant="outline" size="sm" className="ml-2" onClick={onEdit} aria-label={`Edit ${s.name}`}>
+                      <Pencil aria-hidden="true" /> Edit
+                    </Button>
+                  ) : null}
                 </th>
                 {cells.map((c, i) => (
                   <td

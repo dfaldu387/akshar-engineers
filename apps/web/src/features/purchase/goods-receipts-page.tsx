@@ -57,7 +57,6 @@ const COLUMNS: Column<GoodsReceiptListItem>[] = [
     ),
   },
   { key: 'po', sort: true, header: 'PO No.', cell: (g) => g.poNos },
-  { key: 'challan', sort: true, header: 'Challan', hideBelow: 'md', cell: (g) => g.challanNo ?? '—' },
   { key: 'invoice', sort: true, header: 'Invoice', hideBelow: 'md', cell: (g) => g.invoiceNo ?? '—' },
   { key: 'nos', sort: true, header: 'Nos', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyNos) },
   { key: 'kg', sort: true, header: 'Kg', className: 'text-right tabular-nums', cell: (g) => formatNumber(g.qtyKg) },
@@ -79,7 +78,7 @@ export function GoodsReceiptsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Goods Receipts"
-        description="Material received against purchase orders, traceable by heat and batch"
+        description="Material received against purchase orders, traceable by heat"
         actions={
           <PermissionGuard allOf={['purchase.record']}>
             <Button onClick={() => setFormOpen(true)}>
@@ -93,7 +92,7 @@ export function GoodsReceiptsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="GRN, PO, heat, batch, invoice"
+            placeholder="GRN, PO, heat, invoice"
             label="Search goods receipts"
           />
         </div>
@@ -193,6 +192,12 @@ export function GoodsReceiptPage() {
   if (query.isPending) return <LoadingSkeleton rows={8} />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
   const g = query.data;
+  // Older receipts have these; new ones are entered without.
+  const lineColumns = LINE_COLUMNS.filter(
+    (c) =>
+      (c.key !== 'batch' || g.lines.some((l) => l.batchNo)) &&
+      (c.key !== 'challan' || g.lines.some((l) => l.challanKg !== null)),
+  );
   const kg = g.lines.reduce((n, l) => n + (l.qtyKg ?? 0), 0);
   const nos = g.lines.reduce((n, l) => n + (l.qtyNos ?? 0), 0);
   return (
@@ -216,7 +221,7 @@ export function GoodsReceiptPage() {
         </Button>
       </div>
       <Section title="Goods received">
-        <DataTable caption="Goods received" columns={LINE_COLUMNS} rows={g.lines} rowKey={(l) => l.id} />
+        <DataTable caption="Goods received" columns={lineColumns} rows={g.lines} rowKey={(l) => l.id} />
         <p className="border-t border-border px-4 py-2 text-right text-sm font-semibold tabular-nums">
           Total {formatNumber(nos)} nos · {kg.toFixed(3)} kg
         </p>
@@ -225,9 +230,14 @@ export function GoodsReceiptPage() {
         <InfoGrid
           items={[
             ['GRN date', formatDay(g.grnDate)],
-            ['Challan No.', g.challanNo],
-            ['Challan date', formatDay(g.challanDate)],
+            ...(g.challanNo || g.challanDate
+              ? ([
+                  ['Challan No.', g.challanNo],
+                  ['Challan date', formatDay(g.challanDate)],
+                ] satisfies Array<[string, string | null]>)
+              : []),
             ['Invoice No.', g.invoiceNo],
+            ['Invoice date', formatDay(g.invoiceDate)],
             ['Received by', g.createdBy],
             ['Note', g.note],
           ]}

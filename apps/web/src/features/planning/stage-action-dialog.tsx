@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldValues, type UseFormReturn } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   HOLD_REASONS,
+  MACHINE_PROCESSES,
   REJECTION_REASONS,
   REJECTION_REASON_LABELS,
   defaultRejectionReason,
@@ -14,11 +16,16 @@ import {
 } from '@akshar/shared';
 import { FormDialog } from '../../components/common/form-dialog';
 import { FormField } from '../../components/common/form-field';
+import { FieldInput, type FieldDef } from '../../components/common/record-dialog';
 import { Input, Select, Textarea } from '../../components/ui/input';
+import { usePermission } from '../../hooks/use-auth';
 import { ApiError, applyFieldIssues } from '../../lib/api';
 import { shopToday } from '../../lib/format';
+import { MachineForm } from '../production/machine-form';
+import { OperatorForm } from '../production/operator-form';
+import { PRODUCTION_OPTIONS, machineField, operatorField } from '../production/production-fields';
 
-export type FormAction = 'start' | 'complete' | 'hold';
+export type FormAction = 'start' | 'edit' | 'complete' | 'hold';
 
 type FieldName =
   | 'startedOn'
@@ -38,9 +45,15 @@ type FormValues = { action: FormAction } & Record<FieldName, string> & {
     rejections?: Partial<Record<RejectionReason, string>>;
   };
 
-const TITLES: Record<FormAction, string> = { start: 'Start', complete: 'Complete', hold: 'Put on hold:' };
+const SUBMIT: Record<FormAction, string> = {
+  start: 'Start stage',
+  edit: 'Save changes',
+  complete: 'Complete stage',
+  hold: 'Put on hold',
+};
+const TITLES: Record<FormAction, string> = { start: 'Start', edit: 'Edit', complete: 'Complete', hold: 'Put on hold:' };
 
-/** Records the start, completion or hold of the current stage. */
+/** Records the start, completion or hold of the current stage, or corrects its start. */
 export function StageActionDialog({
   workOrder,
   stage,
@@ -58,7 +71,7 @@ export function StageActionDialog({
   const [formError, setFormError] = useState<string | null>(null);
   const good = workOrder.current?.qty ?? workOrder.jobQty;
   const text = (v: string | number | null) => String(v ?? '');
-  const { register, handleSubmit, setError, watch, formState } = useForm<FormValues>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(stageActionSchema) as never,
     defaultValues: {
       action,
@@ -77,7 +90,12 @@ export function StageActionDialog({
       reason: '',
     },
   });
+  const { register, handleSubmit, setError, setValue, watch, formState } = form;
   const errors = formState.errors;
+  const canAddMachine = usePermission('production.edit');
+  const canList = usePermission('production.view');
+  const [adding, setAdding] = useState<'machine' | 'operator' | null>(null);
+  const options = useQuery({ ...PRODUCTION_OPTIONS, enabled: canList && action !== 'hold' });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     setFormError(null);
     void handleSubmit(async (values) => {
@@ -106,6 +124,29 @@ export function StageActionDialog({
       />
     </FormField>
   );
+  /** Drop-down of saved names, or a plain box for people who cannot see the lists. */
+  const choice = (name: 'machineNo' | 'operatorName', label: string, def: FieldDef) =>
+    canList && !options.isError ? (
+      <FormField label={label} error={errors[name]?.message}>
+        <FieldInput def={{ ...def, name }} form={form as unknown as UseFormReturn<FieldValues>} />
+      </FormField>
+    ) : (
+      field(name, label)
+    );
+  // The stage keeps the machine's number, so one that is not on the list any more still shows.
+  const process = MACHINE_PROCESSES.find((p) => p === stage.type);
+  const machineNo = watch('machineNo');
+  const machine = machineField(
+    (options.data?.machines ?? [])
+      .filter((m) => m.isActive || m.code === machineNo)
+      .sort((a, b) => Number(b.process === process) - Number(a.process === process)),
+    canAddMachine ? () => setAdding('machine') : undefined,
+    'code',
+  );
+  if (machineNo && !machine.options!.some((o) => o.value === machineNo)) {
+    machine.options!.unshift({ value: machineNo, label: machineNo });
+  }
+  const operator = operatorField(options.data?.operators, watch('operatorName'), () => setAdding('operator'));
   const machining = ['cutting', 'turning', 'milling', 'other'].includes(stage.type);
   const [received, rejected] = [Number(watch('receivedQty')), Number(watch('rejectedQty'))];
 
@@ -115,7 +156,7 @@ export function StageActionDialog({
       onOpenChange={(open) => !open && onClose()}
       title={`${TITLES[action]} ${stage.name}`}
       description={`${workOrder.woNo} · ${workOrder.partName}`}
-      submitLabel={action === 'start' ? 'Start stage' : action === 'complete' ? 'Complete stage' : 'Put on hold'}
+      submitLabel={SUBMIT[action]}
       isSubmitting={formState.isSubmitting}
       onSubmit={submit}
       formError={formError}
@@ -147,10 +188,10 @@ export function StageActionDialog({
               })
             : null}
           {stage.type === 'outsource' ? field('vendorName', 'Vendor') : null}
-          {machining ? field('machineNo', 'Machine No.') : null}
+          {machining ? choice('machineNo', 'Machine No.', machine) : null}
           {stage.type === 'outsource'
             ? null
-            : field('operatorName', stage.type === 'inspection' ? 'Inspected by' : 'Operator')}
+            : choice('operatorName', stage.type === 'inspection' ? 'Inspected by' : 'Operator', operator)}
           {machining ? field('cycleTimeSec', 'Cycle time (sec)', { type: 'number' }) : null}
           {action === 'complete' ? (
             <>
@@ -185,6 +226,19 @@ export function StageActionDialog({
           ) : null}
         </div>
       )}
+      {adding === 'machine' ? (
+        <MachineForm
+          process={process}
+          onSaved={(m) => setValue('machineNo', m.code, { shouldDirty: true })}
+          onClose={() => setAdding(null)}
+        />
+      ) : null}
+      {adding === 'operator' ? (
+        <OperatorForm
+          onSaved={(name) => setValue('operatorName', name, { shouldDirty: true })}
+          onClose={() => setAdding(null)}
+        />
+      ) : null}
     </FormDialog>
   );
 }

@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { MACHINE_PROCESSES, machineSchema, type Machine, type MachineInput } from '@akshar/shared';
+import { MACHINE_PROCESSES, machineSchema, type Machine, type MachineInput, type MachineProcess } from '@akshar/shared';
 import { FieldGrid, RecordDialog } from '../../components/common/record-dialog';
 import { productionService } from '../../services/erp.service';
 import { PROCESS_LABELS } from './production-fields';
@@ -7,17 +7,20 @@ import { PROCESS_LABELS } from './production-fields';
 /** Adds a machine, or changes one. */
 export function MachineForm({
   machine = null,
+  process = 'turning',
   onSaved,
   onClose,
 }: {
   machine?: Machine | null;
+  /** Offered first for a new machine. */
+  process?: MachineProcess;
   onSaved?: (machine: Machine) => void;
   onClose: () => void;
 }) {
   return (
     <RecordDialog<MachineInput>
       schema={machineSchema}
-      defaults={machine ?? { code: '', process: 'turning', isActive: true }}
+      defaults={machine ?? { code: '', process, isActive: true }}
       title={machine ? `Edit ${machine.code}` : 'New machine'}
       submitLabel="Save machine"
       size="sm"

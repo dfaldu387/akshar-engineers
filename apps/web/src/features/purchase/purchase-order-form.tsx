@@ -100,6 +100,7 @@ export function PurchaseOrderForm({ order, onClose }: { order?: PurchaseOrderDet
             columns={COLUMNS}
             blank={blankLine}
             amountOf={amountOf}
+            itemGroup="material"
             fromItem={(i) => ({ itemCode: i.code ?? '', description: i.name, size: i.size ?? '', metal: i.metal })}
           />
           <TotalsPreview

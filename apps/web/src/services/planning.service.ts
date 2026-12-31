@@ -20,7 +20,7 @@ export interface WorkOrderListParams {
   sortBy?: string;
   sortDir?: 'asc' | 'desc';
   search?: string;
-  state?: JobState | '';
+  state?: JobState | 'open' | '';
   stage?: StageType | '';
 }
 

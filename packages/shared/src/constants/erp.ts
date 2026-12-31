@@ -55,11 +55,15 @@ export type PartCategory = (typeof PART_CATEGORIES)[number];
 /** What a saved item is: a part made here, or material bought for making parts. */
 export const ITEM_TYPES = [...PART_CATEGORIES, 'material'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
+/** Two lists of one table: what is made and sold (Finish Product), and what is bought for it (Item Master). */
+export const ITEM_GROUPS = ['product', 'material'] as const;
+export type ItemGroup = (typeof ITEM_GROUPS)[number];
+export const itemGroupOf = (type: ItemType): ItemGroup => (type === 'material' ? 'material' : 'product');
 export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   ball: 'Ball',
   stem: 'Stem',
   other: 'Other part',
-  material: 'Bought material',
+  material: 'Raw material',
 };
 
 /** Columns of the Monthly Rejection Register (F/QC/07). */

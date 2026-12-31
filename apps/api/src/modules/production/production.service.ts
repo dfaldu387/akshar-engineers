@@ -78,8 +78,12 @@ export const productionService = {
         where w.cancelled_at is null and (t.open or t.finished > ${SHOP_TODAY} - 60)
         order by t.open desc, ${natural(sql`w.wo_no`)}`),
       rowsOf<{ name: string }>(sql`
-        select distinct operator_name as name from production_logs
-        where log_date > ${SHOP_TODAY} - 180 order by 1 limit 200`),
+        select distinct upper(trim(name)) as name from (
+          select operator_name as name from production_logs
+          union all select operator_name from job_cards
+          union all select operator_name from work_order_stages
+        ) used
+        where trim(name) <> '' order by 1`),
       openJobCards(),
     ]);
     return {

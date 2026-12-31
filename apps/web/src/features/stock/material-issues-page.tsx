@@ -196,6 +196,7 @@ export function MaterialIssuePage() {
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
   const m = query.data;
   const issuing = m.kind === 'issue';
+  const inBatches = m.lines.some((l) => l.batchNo);
   const kg = m.lines.reduce((n, l) => n + (l.qtyKg ?? 0), 0);
   const nos = m.lines.reduce((n, l) => n + (l.qtyNos ?? 0), 0);
   const title = issuing ? 'Material Issue Slip' : 'Material Return Slip';
@@ -222,7 +223,12 @@ export function MaterialIssuePage() {
         </Button>
       </div>
       <Section title="Material">
-        <DataTable caption="Material on this slip" columns={LINE_COLUMNS} rows={m.lines} rowKey={(l) => l.id} />
+        <DataTable
+          caption="Material on this slip"
+          columns={LINE_COLUMNS.filter((c) => c.key !== 'batch' || inBatches)}
+          rows={m.lines}
+          rowKey={(l) => l.id}
+        />
         <p className="border-t border-border px-4 py-2 text-right text-sm font-semibold tabular-nums">
           Total {kg.toFixed(3)} kg · {formatNumber(nos)} nos
         </p>
@@ -284,12 +290,12 @@ export function MaterialIssuePage() {
               header: 'Material Description',
               cell: (l) => [l.description, l.size, l.metal].filter(Boolean).join(' · '),
             },
-            { header: 'Batch No.', cell: (l) => l.batchNo },
+            ...(inBatches ? [{ header: 'Batch No.', cell: (l: Line) => l.batchNo }] : []),
             { header: 'Heat No.', cell: (l) => l.heatNo },
             { header: 'Qty (Kg)', numeric: true, cell: (l) => l.qtyKg?.toFixed(3) },
             { header: 'Qty (Nos)', numeric: true, cell: (l) => l.qtyNos },
           ]}
-          footer={['', 'Total', '', '', kg.toFixed(3), formatNumber(nos)]}
+          footer={['', 'Total', ...(inBatches ? [''] : []), '', kg.toFixed(3), formatNumber(nos)]}
         />
       </PrintDocument>
     </div>

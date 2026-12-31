@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { GST_STATES, ITEM_TYPES, MACHINE_PROCESSES, ORDER_MODE_KEYS, ORDER_STATUSES } from '../constants/erp.js';
+import {
+  GST_STATES,
+  ITEM_GROUPS,
+  ITEM_TYPES,
+  MACHINE_PROCESSES,
+  ORDER_MODE_KEYS,
+  ORDER_STATUSES,
+} from '../constants/erp.js';
 import { JOB_CARD_STATUSES } from '../constants/planning.js';
 import { shiftMinutes } from '../lib/production.js';
 import { pageQuerySchema } from './admin.js';
@@ -86,12 +93,14 @@ export const salesOrderSchema = z.object({
         rate: amountField('Rate', 9_999_999),
         unitWeight: optionalWeight,
         deliveryDate: optionalDate,
+        remark: text(500),
       }),
     )
     .min(1, 'Add at least one item')
     .max(MAX_LINES),
 });
 export type SalesOrderInput = z.infer<typeof salesOrderSchema>;
+export const lineRemarkSchema = z.object({ remark: text(500) });
 
 export const dispatchSchema = z.object({
   lineId: requiredId('Item'),
@@ -157,6 +166,7 @@ export const goodsReceiptSchema = z.object({
   challanNo: text(60),
   challanDate: optionalDate,
   invoiceNo: text(60),
+  invoiceDate: optionalDate,
   note: text(1000),
   lines: z
     .array(
@@ -184,6 +194,12 @@ export const machineSchema = z.object({
   isActive: z.boolean().default(true),
 });
 export type MachineInput = z.infer<typeof machineSchema>;
+
+/** A name added to the operator drop-down. It is stored with the entry it is used on. */
+export const operatorSchema = z.object({
+  name: requiredText('Operator name', 80).transform((v) => v.toUpperCase()),
+});
+export type OperatorInput = z.infer<typeof operatorSchema>;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a time');
 const minutes = z.preprocess(
@@ -276,6 +292,7 @@ export type ItemInput = z.infer<typeof itemSchema>;
 export const itemListQuerySchema = pageQuerySchema.extend({
   search,
   type: z.enum(ITEM_TYPES).optional(),
+  group: z.enum(ITEM_GROUPS).optional(),
   includeInactive: flag,
 });
 export type ItemListQuery = z.infer<typeof itemListQuerySchema>;

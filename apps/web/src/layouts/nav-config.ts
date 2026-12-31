@@ -12,6 +12,7 @@ import {
   Layers,
   MessagesSquare,
   LayoutDashboard,
+  Package,
   PackageCheck,
   PackageMinus,
   ReceiptText,
@@ -51,14 +52,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: [],
     children: [
       { id: 'customers', title: 'Customers', icon: Building2, to: '/customers', permissions: ['sales.view'] },
+      { id: 'items', title: 'Finish Product', icon: Layers, to: '/items', permissions: ['stock.view'] },
       { id: 'sales-orders', title: 'Sales Orders', icon: FileText, to: '/sales-orders', permissions: ['sales.view'] },
-      {
-        id: 'work-orders',
-        title: 'Work Orders',
-        icon: ClipboardList,
-        to: '/work-orders',
-        permissions: ['planning.view'],
-      },
       { id: 'invoices', title: 'Tax Invoices', icon: IndianRupee, to: '/invoices', permissions: ['invoices.view'] },
     ],
   },
@@ -69,6 +64,7 @@ export const NAV_ITEMS: NavItem[] = [
     startOpen: true,
     permissions: [],
     children: [
+      { id: 'item-master', title: 'Item Master', icon: Package, to: '/item-master', permissions: ['stock.view'] },
       {
         id: 'purchase-orders',
         title: 'Purchase Orders',
@@ -93,7 +89,6 @@ export const NAV_ITEMS: NavItem[] = [
     startOpen: true,
     permissions: [],
     children: [
-      { id: 'items', title: 'Parts & Materials', icon: Layers, to: '/items', permissions: ['stock.view'] },
       { id: 'stock', title: 'Material Stock', icon: Boxes, to: '/stock', permissions: ['stock.view'] },
       {
         id: 'material-issues',
@@ -112,6 +107,7 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: [],
     children: [
       { id: 'planning', title: 'Planning Board', icon: Workflow, to: '/planning', permissions: ['planning.view'] },
+      { id: 'work-orders', title: 'WIP', icon: ClipboardList, to: '/work-orders', permissions: ['planning.view'] },
       { id: 'job-cards', title: 'Job Cards', icon: IdCard, to: '/job-cards', permissions: ['production.view'] },
       {
         id: 'production-log',

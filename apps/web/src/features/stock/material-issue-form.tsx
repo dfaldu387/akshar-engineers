@@ -3,8 +3,9 @@ import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { materialIssueSchema, type MaterialIssueInput, type StockLot } from '@akshar/shared';
+import { materialIssueSchema, type Item, type MaterialIssueInput, type StockLot } from '@akshar/shared';
 import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/record-dialog';
+import { ItemPicker } from '../../components/common/item-picker';
 import { SearchInput } from '../../components/common/search-input';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { formatNumber, shopToday } from '../../lib/format';
@@ -28,6 +29,10 @@ const lotLabel = (l: StockLot) =>
     .filter(Boolean)
     .join(' · ');
 
+/** Finds the lots of an item. The stock list wants every word somewhere, so each is sent once. */
+const wordsOf = (i: Item) =>
+  [...new Set([i.name, i.size, i.metal].join(' ').split(/\s+/))].filter(Boolean).join(' ').slice(0, 100);
+
 /** Gives material to a work order, or takes surplus back from it. */
 export function MaterialIssueForm({ kind, woNo = '', onClose }: { kind: Kind; woNo?: string; onClose: () => void }) {
   const navigate = useNavigate();
@@ -40,7 +45,7 @@ export function MaterialIssueForm({ kind, woNo = '', onClose }: { kind: Kind; wo
       description={
         issuing
           ? 'Takes material out of stock and fills in the issued material on the route card.'
-          : 'Puts unused material from a work order back into the same batch and heat.'
+          : 'Puts unused material from a work order back into the lot and heat it came from.'
       }
       submitLabel={issuing ? 'Issue material' : 'Return to stock'}
       size="xl"
@@ -72,11 +77,15 @@ function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues
     enabled: !fixedJob,
   });
 
-  // The list starts with the job's own metal; the search box widens it.
+  // The list starts with the job's own metal. A search or an item picked by the person is left as it is.
   const [search, setSearch] = useState('');
   const metal = job.data?.metal;
+  const suggested = useRef('');
   useEffect(() => {
-    if (metal) setSearch(metal);
+    if (!metal) return;
+    const before = suggested.current;
+    suggested.current = metal;
+    setSearch((s) => (s === before ? metal : s));
   }, [metal]);
   const term = useDebouncedValue(search.trim(), 300);
   const params = { page: 1, pageSize: 100, search: term };
@@ -117,7 +126,7 @@ function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues
       type: 'select',
       width: 'w-[36rem]',
       required: true,
-      placeholder: choices.length ? 'Choose material' : issuing ? 'No stock matches the search' : 'Nothing to return',
+      placeholder: choices.length ? 'Choose material' : issuing ? 'Not in stock' : 'Nothing to return',
       options: choices,
     },
     { name: 'qtyKg', label: 'Weight (kg)', type: 'number', step: '0.001', width: 'w-28' },
@@ -146,12 +155,15 @@ function IssueFields({ form, kind, fixedJob }: { form: UseFormReturn<FieldValues
         </p>
       ) : null}
       {issuing ? (
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Metal, size, heat, batch"
-          label="Find material in stock"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ItemPicker group="material" onPick={(item) => setSearch(wordsOf(item))} />
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Or search metal, size, heat"
+            label="Find material in stock"
+          />
+        </div>
       ) : null}
       <LineItems
         form={form}

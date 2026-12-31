@@ -73,6 +73,7 @@ export interface SalesOrderLine {
   rate: number;
   unitWeight: number | null;
   deliveryDate: string | null;
+  remark: string | null;
   dispatched: number;
   workOrders: Array<{ id: string; woNo: string; state: JobState; stage: string | null }>;
 }
@@ -173,6 +174,7 @@ export interface GoodsReceiptDetail {
   challanNo: string | null;
   challanDate: string | null;
   invoiceNo: string | null;
+  invoiceDate: string | null;
   note: string | null;
   isCancelled: boolean;
   createdBy: string | null;

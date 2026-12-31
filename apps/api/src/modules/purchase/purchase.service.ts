@@ -298,7 +298,8 @@ export const purchaseService = {
   async getReceipt(id: string): Promise<GoodsReceiptDetail> {
     const [head] = await rowsOf<Omit<GoodsReceiptDetail, 'supplier' | 'lines'> & { supplierId: string }>(sql`
       select h.id, h.grn_no as "grnNo", h.grn_date::text as "grnDate", h.supplier_id as "supplierId",
-        h.challan_no as "challanNo", h.challan_date::text as "challanDate", h.invoice_no as "invoiceNo", h.note,
+        h.challan_no as "challanNo", h.challan_date::text as "challanDate", h.invoice_no as "invoiceNo",
+        h.invoice_date::text as "invoiceDate", h.note,
         (h.cancelled_at is not null) as "isCancelled", a.full_name as "createdBy"
       from goods_receipts h left join admins a on a.id = h.created_by where h.id = ${id}`);
     if (!head) throw errors.notFound('Goods receipt');

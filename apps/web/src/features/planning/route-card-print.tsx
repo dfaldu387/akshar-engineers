@@ -92,7 +92,7 @@ export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
               </tr>
               <tr>
                 <td>Drg. No.</td>
-                <td>{wo.drawingNo || '-'}</td>
+                <td className="[overflow-wrap:anywhere]">{wo.drawingNo || '-'}</td>
                 <td colSpan={2}>DRG. Rev. No.</td>
                 <td className="text-center">{wo.drawingRev || '-'}</td>
                 <td>Finish Wtg.</td>
@@ -120,25 +120,27 @@ export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
           <h2>Issued Material Details</h2>
           <table className="text-center">
             <colgroup>
-              {[43, 13.5, 15, 8.8, 19.7].map((w, i) => (
+              {(wo.batchNo ? [43, 13.5, 15, 8.8, 19.7] : [49.5, 22, 8.8, 19.7]).map((w, i) => (
                 <col key={i} style={{ width: `${w}%` }} />
               ))}
             </colgroup>
             <tbody>
               <tr>
-                {['Material Description', 'Batch No.', 'Heat No.', 'QTY (KG)', 'QTY (NOS)'].map((h) => (
-                  <td key={h}>{h}</td>
-                ))}
+                {['Material Description', wo.batchNo && 'Batch No.', 'Heat No.', 'QTY (KG)', 'QTY (NOS)']
+                  .filter(Boolean)
+                  .map((h) => (
+                    <td key={h}>{h}</td>
+                  ))}
               </tr>
               <tr className="h-[7.5mm]">
                 <td>{wo.materialDescription || '-'}</td>
-                <td>{wo.batchNo || '-'}</td>
+                {wo.batchNo ? <td>{wo.batchNo}</td> : null}
                 <td>{wo.heatNo || '-'}</td>
                 <td>{wo.issuedKg?.toFixed(3)}</td>
                 <td>{wo.issuedNos}</td>
               </tr>
               <tr>
-                <td colSpan={2}>-</td>
+                <td colSpan={wo.batchNo ? 2 : 1}>-</td>
                 <td>Total</td>
                 <td>{wo.issuedKg?.toFixed(3)}</td>
                 <td>{wo.issuedNos}</td>

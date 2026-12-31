@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { JOB_STATES, STAGE_TYPES, STAGE_TYPE_LABELS, type JobState, type StageType } from '@akshar/shared';
@@ -18,12 +19,16 @@ import { JobsTable, STATE_META } from './planning-parts';
 import { WorkOrderFormDialog } from './work-order-form-dialog';
 
 export function WorkOrdersPage() {
+  const { search: query, key } = useLocation();
+  /** Opened from the search of the top bar, which finds finished jobs too. */
+  const isLinked = new URLSearchParams(query).has('q');
   const [search, setSearch] = useLinkedSearch();
-  const [state, setState] = useState<JobState | ''>('');
+  const [state, setState] = useState<JobState | 'open' | ''>(isLinked ? '' : 'open');
   const [stage, setStage] = useState<StageType | ''>('');
   const [formOpen, setFormOpen] = useState(false);
   const debounced = useDebouncedValue(search.trim(), 300);
 
+  useEffect(() => setState(isLinked ? '' : 'open'), [isLinked, key]);
   const table = useTable([debounced, state, stage]);
 
   const listParams = { ...table.params, search: debounced, state, stage };
@@ -37,8 +42,8 @@ export function WorkOrdersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Work Orders"
-        description="Every route card raised, open and dispatched"
+        title="WIP"
+        description="Work in progress: every work order, the stage it is in and for how long"
         actions={
           <PermissionGuard allOf={['planning.create']}>
             <Button onClick={() => setFormOpen(true)}>
@@ -58,8 +63,9 @@ export function WorkOrdersPage() {
           <FilterDropdown
             label="Status"
             value={state}
-            onChange={(v) => setState(v as JobState | '')}
+            onChange={(v) => setState(v as JobState | 'open' | '')}
             options={[
+              { label: 'Work in progress', value: 'open' },
               { label: 'All statuses', value: '' },
               ...JOB_STATES.map((s) => ({ label: STATE_META[s].label, value: s })),
             ]}
@@ -82,7 +88,24 @@ export function WorkOrdersPage() {
             caption="Work orders, newest first"
             isLoading={list.isPending}
             sorting={table.sorting}
-            emptyState={<EmptyState title={filtered ? 'No work orders match' : 'No work orders yet'} />}
+            emptyState={
+              <EmptyState
+                title={
+                  state === 'open' && !debounced && !stage
+                    ? 'No work in progress'
+                    : filtered
+                      ? 'No work orders match'
+                      : 'No work orders yet'
+                }
+                action={
+                  state === 'open' ? (
+                    <Button variant="outline" size="sm" onClick={() => setState('')}>
+                      Look in all statuses
+                    </Button>
+                  ) : undefined
+                }
+              />
+            }
           />
         )}
         {list.data ? <Pagination meta={list.data.meta} {...table.paging} /> : null}

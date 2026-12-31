@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -175,5 +175,83 @@ describe('completing a stage', () => {
         expect.objectContaining({ action: 'complete', receivedQty: 70, rejectedQty: 2 }),
       ),
     );
+  });
+});
+
+describe('starting a stage', () => {
+  const T2 = { id: 'm1', code: 'T-2', process: 'turning', isActive: true };
+  const M3 = { id: 'm2', code: 'M-3', process: 'milling', isActive: true };
+  const start = (permissions: string[], over: object = {}) => {
+    const onSubmit = vi.fn(async () => {});
+    const stage = { id: 's', type: 'turning', name: 'Turning-1', status: 'pending', ...over } as never;
+    show(
+      <StageActionDialog
+        workOrder={jobs[1] as WorkOrderDetail}
+        stage={stage}
+        action="start"
+        onSubmit={onSubmit}
+        onClose={() => {}}
+      />,
+      permissions,
+    );
+    return onSubmit;
+  };
+  const api = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const data =
+          init?.method === 'POST'
+            ? { ...T2, id: 'm9', code: 'T-9' }
+            : { machines: [M3, T2], workOrders: [], operators: ['NANKU', 'VIKASH'], jobCards: [] };
+        return new Response(JSON.stringify({ success: true, data }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+  const labels = (box: HTMLElement) =>
+    within(box)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+
+  it('offers machines and operators as drop-downs and adds new ones without leaving the form', async () => {
+    api();
+    const user = userEvent.setup();
+    const onSubmit = start(['production.view', 'production.edit']);
+    await screen.findByRole('option', { name: 'NANKU' });
+    const machine = screen.getByLabelText('Machine No.');
+    // Machines of the stage's own kind come first.
+    expect(labels(machine)).toEqual(['Choose', 'T-2 · Turning', 'M-3 · Milling', '+ Add machine']);
+    expect(labels(screen.getByLabelText('Operator'))).toEqual(['Choose', 'NANKU', 'VIKASH', '+ Add operator']);
+
+    await user.selectOptions(screen.getByLabelText('Operator'), '+ Add operator');
+    await user.type(await screen.findByLabelText(/Operator name/), 'ramesh');
+    await user.click(screen.getByRole('button', { name: 'Add operator' }));
+    await vi.waitFor(() => expect(screen.getByLabelText('Operator')).toHaveValue('RAMESH'));
+
+    await user.selectOptions(screen.getByLabelText('Machine No.'), '+ Add machine');
+    const dialog = await screen.findByRole('dialog', { name: 'New machine' });
+    await user.type(within(dialog).getByLabelText(/Machine No/), 't-9');
+    await user.click(within(dialog).getByRole('button', { name: 'Save machine' }));
+    await vi.waitFor(() => expect(screen.getByLabelText('Machine No.')).toHaveValue('T-9'));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Start stage' }));
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ machineNo: 'T-9', operatorName: 'RAMESH' })),
+    );
+  });
+
+  it('keeps a machine that is not on the list, and falls back to typing without access to the lists', async () => {
+    api();
+    start(['production.view'], { machineNo: 'T-24', operatorName: 'SUMAN' });
+    await screen.findByRole('option', { name: 'NANKU' });
+    expect(screen.getByLabelText('Machine No.')).toHaveValue('T-24');
+    expect(screen.getByLabelText('Operator')).toHaveValue('SUMAN');
+    expect(screen.queryByRole('option', { name: '+ Add machine' })).not.toBeInTheDocument();
+    cleanup();
+    start([]);
+    expect(screen.getByLabelText('Machine No.').tagName).toBe('INPUT');
+    expect(screen.getByLabelText('Operator').tagName).toBe('INPUT');
   });
 });

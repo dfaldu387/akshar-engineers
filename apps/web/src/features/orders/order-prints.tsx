@@ -61,15 +61,15 @@ export function SalesOrderPrint({ order }: { order: SalesOrderDetail }) {
       header: 'WO NO',
       width: '10%',
       align: 'center',
+      // The shop knows a job by the number of its order. A job card numbered differently is added.
       cell: (l) =>
-        l.workOrders
-          .filter((w) => w.state !== 'cancelled')
-          .map((w) => w.woNo)
-          .join(', '),
+        [...new Set([order.orderNo, ...l.workOrders.filter((w) => w.state !== 'cancelled').map((w) => w.woNo)])].join(
+          ', ',
+        ),
     },
     { header: 'Delivery Date', width: '11%', align: 'center', cell: (l) => paperDay(l.deliveryDate) },
     { header: 'Quantity', width: '10%', align: 'center', cell: (l) => l.qty, total: sum(order.lines, (l) => l.qty) },
-    { header: 'Remark', width: '13%', cell: () => null },
+    { header: 'Remark', width: '13%', cell: (l) => l.remark },
   ];
   return (
     <PaperForm>
@@ -238,6 +238,7 @@ type ReceiptLine = GoodsReceiptDetail['lines'][number];
 /** Goods Receipt Note. Pieces add the Material and Nos columns, as on the notes for castings. */
 export function GoodsReceiptPrint({ receipt: g }: { receipt: GoodsReceiptDetail }) {
   const inNos = g.lines.some((l) => l.qtyNos);
+  const inBatches = g.lines.some((l) => l.batchNo);
   const columns: PaperColumn<ReceiptLine>[] = [
     { header: 'Sr.', width: '3.5%', align: 'right', cell: (_l, i) => i + 1 },
     {
@@ -255,7 +256,7 @@ export function GoodsReceiptPrint({ receipt: g }: { receipt: GoodsReceiptDetail 
       total: inNos ? undefined : <p className="text-right">Total</p>,
     },
     {
-      header: 'Batch',
+      header: inBatches ? 'Batch' : 'Heat No.',
       width: inNos ? '11%' : '13%',
       align: 'center',
       cell: (l) => [l.batchNo, l.heatNo].filter(Boolean).join(' / '),
@@ -311,9 +312,19 @@ export function GoodsReceiptPrint({ receipt: g }: { receipt: GoodsReceiptDetail 
                 rows={[
                   ['GRN No.', g.grnNo],
                   ['GRN Date', paperDay(g.grnDate)],
-                  ['Challan No.', g.challanNo],
-                  ['Challan Date', paperDay(g.challanDate)],
-                  ...(g.invoiceNo ? ([['Invoice No.', g.invoiceNo]] as Array<[string, string]>) : []),
+                  // Receipts from before the challan was dropped still show it.
+                  ...(g.challanNo || g.challanDate
+                    ? ([
+                        ['Challan No.', g.challanNo],
+                        ['Challan Date', paperDay(g.challanDate)],
+                      ] satisfies Array<[string, string | null]>)
+                    : []),
+                  ...(g.invoiceNo || !g.challanNo
+                    ? ([['Invoice No.', g.invoiceNo]] satisfies Array<[string, string | null]>)
+                    : []),
+                  ...(g.invoiceDate || !g.challanNo
+                    ? ([['Invoice Date', paperDay(g.invoiceDate)]] satisfies Array<[string, string | null]>)
+                    : []),
                 ]}
               />
             </div>

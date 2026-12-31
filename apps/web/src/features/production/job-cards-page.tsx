@@ -18,7 +18,7 @@ import { useTable } from '../../hooks/use-table';
 import { productionService } from '../../services/erp.service';
 import { JobCardForm } from './job-card-form';
 import { JOB_CARD_COLUMNS, JOB_CARD_LABELS } from './job-card-parts';
-import { PRODUCTION_OPTIONS } from './production-log-page';
+import { PRODUCTION_OPTIONS } from './production-fields';
 
 export function JobCardsPage() {
   const navigate = useNavigate();

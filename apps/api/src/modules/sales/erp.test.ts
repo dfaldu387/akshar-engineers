@@ -391,6 +391,22 @@ describe('sales, purchase, production and reports', () => {
     });
   });
 
+  describe('remark of an item', () => {
+    it('is saved with the order or on its own, and not on a cancelled order', async () => {
+      const so = await salesOrder({ lines: [{ ...LINE_A, remark: 'Urgent' }, LINE_B] });
+      expect(so.lines.map((l) => l.remark)).toEqual(['Urgent', null]);
+      const url = `/api/v1/sales-orders/${so.id}/lines/${so.lines[1]!.id}`;
+      const after = await ok(sa.patch(url, { remark: ' With test certificate ' }), 200);
+      expect(after.lines.map((l: { remark: string }) => l.remark)).toEqual(['Urgent', 'With test certificate']);
+      expect(after.lines[1]).toMatchObject({ qty: 100, rate: 77 });
+      expect((await ok(sa.patch(url, { remark: '' }), 200)).lines[1].remark).toBeNull();
+      expect((await sa.patch(url, { remark: 'x'.repeat(501) })).status).toBe(400);
+      expect((await sa.patch(url.replace(so.lines[1]!.id, so.id), { remark: 'x' })).status).toBe(404);
+      await ok(sa.post(`/api/v1/sales-orders/${so.id}/cancel`), 200);
+      expect((await sa.patch(url, { remark: 'late' })).status).toBe(409);
+    });
+  });
+
   describe('purchase orders and goods receipts', () => {
     const grn = (po: PurchaseOrderDetail, lines: object[], over = {}) =>
       sa.post('/api/v1/goods-receipts', {
@@ -400,6 +416,14 @@ describe('sales, purchase, production and reports', () => {
         lines,
         ...over,
       });
+
+    it('keeps the invoice date, and takes a receipt without challan or batch', async () => {
+      const po = await purchaseOrder();
+      const lines = [{ poLineId: po.lines[0]!.id, heatNo: 'C731', qtyNos: 10, qtyKg: 22.4 }];
+      const g = await ok(grn(po, lines, { challanNo: undefined, invoiceNo: 'INV-9', invoiceDate: day(-1) }));
+      expect(g).toMatchObject({ challanNo: null, invoiceNo: 'INV-9', invoiceDate: day(-1) });
+      expect(g.lines[0]).toMatchObject({ heatNo: 'C731', batchNo: null, challanKg: null });
+    });
 
     it('continues the PO series for the financial year', async () => {
       const po = await purchaseOrder({ poNo: `PO/${financialYear(day(-5))}/268` });
@@ -570,6 +594,8 @@ describe('sales, purchase, production and reports', () => {
       expect(list.body.meta.total).toBe(1);
       const options: ProductionOptions = (await sa.get('/api/v1/production/options')).body.data;
       expect(options.jobCards.map((c) => c.setup)).toEqual(['2']);
+      // Each name once, however often and wherever it was entered.
+      expect(options.operators.filter((n) => n === 'VIKASH')).toEqual(['VIKASH']);
     });
 
     it('plans machines, showing end times, clashes, late jobs and progress', async () => {
@@ -717,9 +743,15 @@ describe('sales, purchase, production and reports', () => {
 
       expect(await ok(sa.get('/api/v1/items?search=ss410&type=other'), 200)).toHaveLength(1);
       expect(await ok(sa.get('/api/v1/items?type=ball'), 200)).toHaveLength(0);
+      // Raw material has a list of its own.
+      await ok(sa.post('/api/v1/items', { type: 'material', name: '20 MM BLACK', metal: 'SS316L' }), 201);
+      const inGroup = async (g: string) =>
+        (await ok(sa.get(`/api/v1/items?group=${g}`), 200)).map((i: { type: string }) => i.type);
+      expect(await inGroup('material')).toEqual(['material']);
+      expect(await inGroup('product')).toEqual(['other', 'other']);
       await ok(sa.put(`/api/v1/items/${item.id}`, { ...GLAND, isActive: false }), 200);
       const names = (await ok(sa.get('/api/v1/items/options'), 200)).map((i: { metal: string }) => i.metal);
-      expect(names).toEqual(['SS316']);
+      expect(names.sort()).toEqual(['SS316', 'SS316L']);
     });
 
     it('needs a sign-in', async () => {

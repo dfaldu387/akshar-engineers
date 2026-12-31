@@ -1,18 +1,42 @@
 import type { Machine, WorkOrderChoice } from '@akshar/shared';
 import type { FieldDef } from '../../components/common/record-dialog';
+import { productionService } from '../../services/erp.service';
+
+export const PRODUCTION_OPTIONS = {
+  queryKey: ['production', 'options'],
+  queryFn: () => productionService.options(),
+};
 
 export const PROCESS_LABELS = { cutting: 'Cutting', turning: 'Turning', milling: 'Milling', slotting: 'Slotting' };
 
-/** Drop-down of machines. `onAdd` puts "Add machine" at its end, for people who may add one. */
-export function machineField(machines: Machine[], onAdd?: () => void): FieldDef {
+/**
+ * Drop-down of machines. `onAdd` puts "Add machine" at its end, for people who may add one. `by` is what the record
+ * keeps: the machine itself, or only its number.
+ */
+export function machineField(machines: Machine[], onAdd?: () => void, by: 'id' | 'code' = 'id'): FieldDef {
   return {
     name: 'machineId',
     label: 'Machine',
     type: 'select',
     required: true,
     placeholder: 'Choose',
-    options: machines.map((m) => ({ value: m.id, label: `${m.code} · ${PROCESS_LABELS[m.process]}` })),
+    options: machines.map((m) => ({ value: m[by], label: `${m.code} · ${PROCESS_LABELS[m.process]}` })),
     addNew: onAdd && { label: '+ Add machine', onPick: onAdd },
+  };
+}
+
+/** Drop-down of operator names. `current` stays selectable when it is new or no longer offered. */
+export function operatorField(operators: string[] | undefined, current: unknown, onAdd: () => void): FieldDef {
+  const names = [...(operators ?? [])];
+  const name = String(current ?? '');
+  if (name && !names.includes(name)) names.unshift(name);
+  return {
+    name: 'operatorName',
+    label: 'Operator',
+    type: 'select',
+    placeholder: 'Choose',
+    options: names.map((value) => ({ value, label: value })),
+    addNew: { label: '+ Add operator', onPick: onAdd },
   };
 }
 

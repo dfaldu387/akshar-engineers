@@ -27,7 +27,7 @@ const optionalMachine = z.object({ machineId: z.uuid().optional() });
  * /production/options:
  *   get:
  *     tags: [Production]
- *     summary: Machines, open work orders and recent operators for the entry forms
+ *     summary: Machines, open work orders and operators for the entry forms
  *     responses:
  *       200: { description: Options }
  * /production/machines:
