@@ -30,6 +30,9 @@ export const requiredId = (label: string) => z.uuid(`${label} is required`);
 export const requiredText = (label: string, max: number) => z.string().trim().min(1, `${label} is required`).max(max);
 /** A document number, stored in capitals. Left blank, the server gives the next one in the series. */
 export const documentNo = text(30).transform((v) => v?.toUpperCase() ?? null);
+const HSN_PATTERN = /^\d{4}(\d{2}){0,2}$/;
+export const hsnField = z.string().trim().regex(HSN_PATTERN, 'HSN code has 4, 6 or 8 digits');
+export const optionalHsn = z.preprocess(blankToNull, hsnField.nullable());
 export const amountField = (label: string, max: number) =>
   z.preprocess(
     (v) => (v === '' || v === null ? undefined : v),

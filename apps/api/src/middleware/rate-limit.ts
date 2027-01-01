@@ -61,6 +61,16 @@ export const loginRateLimit = rateLimit({
   skip,
 });
 
+/** New codes for televisions. One that waits to be connected asks for a code every ten minutes. */
+export const tvPairRateLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler,
+  skip,
+});
+
 /** Password reset requests are expensive to abuse (they send email). */
 export const passwordResetRateLimit = rateLimit({
   windowMs: 60 * 60_000,

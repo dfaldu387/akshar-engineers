@@ -1,13 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Search } from 'lucide-react';
-import { ITEM_TYPE_LABELS, itemGroupOf, type Item, type ItemGroup } from '@akshar/shared';
+import { ITEM_TYPE_LABELS, MATERIAL_KINDS, itemGroupOf, type Item, type ItemGroup } from '@akshar/shared';
 import { itemService } from '../../services/erp.service';
 import { cn } from '../../lib/utils';
 import { Input } from '../ui/input';
 
 const GAP = 4;
 const MAX_HEIGHT = 300;
+const kindOf = (i: Item) => (i.materialKind ? MATERIAL_KINDS[i.materialKind] : ITEM_TYPE_LABELS[i.type]);
 const detailsOf = (i: Item) => [i.metal, i.size, i.code].filter(Boolean).join(' · ');
 
 const TEXT = {
@@ -28,7 +29,7 @@ export function ItemPicker({ group, onPick }: { group: ItemGroup; onPick: (item:
   // Every word must appear, in any order: "gland ss410" finds the gland in that metal.
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const found = items.filter((i) => {
-    const all = `${i.name} ${detailsOf(i)} ${ITEM_TYPE_LABELS[i.type]}`.toLowerCase();
+    const all = `${i.name} ${detailsOf(i)} ${kindOf(i)}`.toLowerCase();
     return words.every((w) => all.includes(w));
   });
 
@@ -157,7 +158,7 @@ export function ItemPicker({ group, onPick }: { group: ItemGroup; onPick: (item:
                 <span className="block text-sm font-medium">{item.name}</span>
                 <span className="block text-xs text-muted-foreground">{detailsOf(item)}</span>
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground">{ITEM_TYPE_LABELS[item.type]}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{kindOf(item)}</span>
             </div>
           ))}
           {found.length ? null : <p className="px-2.5 py-2 text-sm text-muted-foreground">{TEXT[group].none}</p>}

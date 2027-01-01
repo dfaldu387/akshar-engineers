@@ -4,11 +4,13 @@ import { Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   ITEM_TYPE_LABELS,
+  MATERIAL_KINDS,
   PART_CATEGORIES,
   itemSchema,
   type Item,
   type ItemGroup,
   type ItemInput,
+  type MaterialKind,
 } from '@akshar/shared';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { PageHeader } from '../../components/common/page-header';
@@ -27,6 +29,7 @@ import { useTable } from '../../hooks/use-table';
 import { itemService } from '../../services/erp.service';
 
 const TYPES = PART_CATEGORIES.map((value) => ({ value, label: ITEM_TYPE_LABELS[value] }));
+const KINDS = Object.entries(MATERIAL_KINDS).map(([value, label]) => ({ value, label }));
 const TEXT = {
   product: {
     title: 'Finish Product',
@@ -52,22 +55,38 @@ const TEXT = {
     one: 'raw material',
     many: 'raw materials',
     fields: [
-      { name: 'name', label: 'Name', required: true, wide: true, placeholder: 'e.g. Ø48 MM BLACK BAR' },
-      { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316L' },
-      { name: 'size', label: 'Size', placeholder: 'e.g. Ø48' },
-      { name: 'code', label: 'Code' },
       {
-        name: 'rawWeight',
-        label: 'Weight (kg/pc)',
-        type: 'number',
-        step: '0.001',
-        hint: 'Only for castings and pieces',
+        name: 'materialKind',
+        label: 'Type',
+        type: 'select',
+        options: KINDS,
+        required: true,
+        wide: true,
+        placeholder: 'Choose a type',
       },
+      { name: 'code', label: 'Item code', wide: true },
+      { name: 'name', label: 'Item name', required: true, wide: true, placeholder: 'e.g. Ø48 MM BLACK BAR' },
+      { name: 'size', label: 'Size', placeholder: 'e.g. Ø102XØ60X77' },
+      { name: 'metal', label: 'Metal', required: true, placeholder: 'e.g. SS316L' },
+      { name: 'hsnCode', label: 'HSN code', placeholder: 'e.g. 722220' },
+      { name: 'rawWeight', label: 'Weight (kg/pc)', type: 'number', step: '0.001' },
       { name: 'note', label: 'Note', type: 'textarea' },
     ],
   },
 } satisfies Record<ItemGroup, { title: string; description: string; one: string; many: string; fields: FieldDef[] }>;
-const ALL_FIELDS = TEXT.product.fields.map((f) => f.name);
+const ALL_FIELDS = [...new Set([...TEXT.product.fields, ...TEXT.material.fields].map((f) => f.name))];
+
+/** Kinds with a size of their own. The size of a bar is part of its name. */
+const SIZED: MaterialKind[] = ['casting', 'ready_made'];
+/** Fields asked for. One that is not asked for still shows when the saved item has it, so nothing is hidden. */
+function shownFields(group: ItemGroup, kind: unknown, item: Item | null): FieldDef[] {
+  if (group === 'product') return TEXT.product.fields;
+  return TEXT.material.fields.filter(({ name }) => {
+    if (item && item[name as keyof Item]) return true;
+    if (name === 'size') return SIZED.includes(kind as MaterialKind);
+    return name !== 'rawWeight' && name !== 'note';
+  });
+}
 
 function ItemForm({ group, item, onClose }: { group: ItemGroup; item: Item | null; onClose: () => void }) {
   const text = TEXT[group];
@@ -87,13 +106,15 @@ function ItemForm({ group, item, onClose }: { group: ItemGroup; item: Item | nul
       size="lg"
       onClose={onClose}
       onSave={async (input) => {
-        await itemService.save(item?.id ?? null, input);
+        // A size typed before the type was changed is not on the form any more, so it is not saved.
+        const size = shownFields(group, input.materialKind, item).some((f) => f.name === 'size') ? input.size : null;
+        await itemService.save(item?.id ?? null, { ...input, size });
         toast.success(`${input.name} saved`);
       }}
     >
       {(form) => (
         <div className="space-y-3">
-          <FieldGrid fields={text.fields} form={form} />
+          <FieldGrid fields={shownFields(group, form.watch('materialKind'), item)} form={form} />
           {item ? (
             <label className="flex w-fit items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" {...form.register('isActive')} />
@@ -113,12 +134,36 @@ const TYPE_COLUMN: Column<Item> = {
   className: 'whitespace-nowrap',
   cell: (i) => ITEM_TYPE_LABELS[i.type],
 };
+const KIND_COLUMN: Column<Item> = {
+  key: 'kind',
+  sort: true,
+  header: 'Type',
+  className: 'whitespace-nowrap',
+  cell: (i) => (i.materialKind ? MATERIAL_KINDS[i.materialKind] : '—'),
+};
+const HSN_COLUMN: Column<Item> = {
+  key: 'hsn',
+  sort: true,
+  header: 'HSN code',
+  className: 'tabular-nums',
+  hideBelow: 'md',
+  cell: (i) => i.hsnCode ?? '—',
+};
 const DRAWING_COLUMN: Column<Item> = {
   key: 'drawing',
   sort: true,
   header: 'Drawing No.',
   hideBelow: 'lg',
   cell: (i) => i.drawingNo ?? '—',
+};
+
+const WEIGHT_COLUMN: Column<Item> = {
+  key: 'weight',
+  sort: true,
+  header: 'Raw wt. (kg/pc)',
+  className: 'text-right tabular-nums',
+  hideBelow: 'lg',
+  cell: (i) => i.rawWeight?.toFixed(3) ?? '—',
 };
 
 function ItemsPage({ group }: { group: ItemGroup }) {
@@ -130,7 +175,13 @@ function ItemsPage({ group }: { group: ItemGroup }) {
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
   const table = useTable([debounced, type, includeInactive]);
-  const params = { ...table.params, search: debounced, group, type: type || undefined, includeInactive };
+  const params = {
+    ...table.params,
+    search: debounced,
+    group,
+    [isProduct ? 'type' : 'materialKind']: type || undefined,
+    includeInactive,
+  };
   const list = useQuery({
     queryKey: ['items', params],
     queryFn: () => itemService.list(params),
@@ -156,17 +207,9 @@ function ItemsPage({ group }: { group: ItemGroup }) {
       hideBelow: 'md',
       cell: (i) => i.size ?? '—',
     },
-    ...(isProduct ? [TYPE_COLUMN] : []),
-    { key: 'code', sort: true, header: 'Code', hideBelow: 'md', cell: (i) => i.code ?? '—' },
-    {
-      key: 'weight',
-      sort: true,
-      header: isProduct ? 'Raw wt. (kg/pc)' : 'Weight (kg/pc)',
-      className: 'text-right tabular-nums',
-      hideBelow: 'lg',
-      cell: (i) => i.rawWeight?.toFixed(3) ?? '—',
-    },
-    ...(isProduct ? [DRAWING_COLUMN] : []),
+    isProduct ? TYPE_COLUMN : KIND_COLUMN,
+    { key: 'code', sort: true, header: isProduct ? 'Code' : 'Item code', hideBelow: 'md', cell: (i) => i.code ?? '—' },
+    ...(isProduct ? [WEIGHT_COLUMN, DRAWING_COLUMN] : [HSN_COLUMN]),
     {
       key: 'edit',
       header: <span className="sr-only">Actions</span>,
@@ -198,21 +241,19 @@ function ItemsPage({ group }: { group: ItemGroup }) {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder={isProduct ? 'Name, code, metal, size, drawing' : 'Name, code, metal, size'}
+            placeholder={isProduct ? 'Name, code, metal, size, drawing' : 'Name, code, metal, size, HSN'}
             label={`Search ${text.many}`}
           />
-          {isProduct ? (
-            <div className="w-44">
-              <Select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="">All types</option>
-                {TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
+          <div className="w-44">
+            <Select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All types</option>
+              {(isProduct ? TYPES : KINDS).map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </div>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

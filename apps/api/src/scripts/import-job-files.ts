@@ -272,7 +272,10 @@ async function importJob(tx: Tx, job: Job): Promise<boolean> {
     tx,
     itemSchema.parse({ ...part, rawWeight: part.raw, finishWeight: part.finish, drawingRev: '00' }) as ItemInput,
   );
-  await item(tx, itemSchema.parse({ ...material, type: 'material', note: 'RM-Bar, HSN 722220' }) as ItemInput);
+  await item(
+    tx,
+    itemSchema.parse({ ...material, type: 'material', materialKind: 'bar', hsnCode: '722220' }) as ItemInput,
+  );
 
   // Sales order
   const customer = await party(
@@ -320,7 +323,6 @@ async function importJob(tx: Tx, job: Job): Promise<boolean> {
     supplierId: supplier.id,
     orderMode: 'po',
     reference: purchase.reference,
-    hsnCode: '722220',
     transport: 'Local',
     paymentTerms: '30 Days',
     deliveryPeriod: purchase.deliveryPeriod,
@@ -332,6 +334,7 @@ async function importJob(tx: Tx, job: Job): Promise<boolean> {
         description: material.name,
         size: material.size,
         metal: material.metal,
+        hsnCode: '722220',
         woNo: job.woNo,
         deliveryDate: purchase.deliveryDate,
         qtyKg: purchase.qtyKg,

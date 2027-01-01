@@ -14,6 +14,8 @@ import { readSheet as readRows } from 'read-excel-file/node';
 import type { z } from 'zod';
 import {
   GST_STATES,
+  MATERIAL_KINDS,
+  MATERIAL_KIND_KEYS,
   customerSchema,
   goodsReceiptSchema,
   itemSchema,
@@ -267,7 +269,6 @@ async function importPurchaseOrders(tx: Tx, rows: Row[], today: string): Promise
       supplierId: supplier.id,
       orderMode: ORDER_MODES[r.text('ORDER BY').toLowerCase()],
       reference: r.text('YOUR REFRENCE'),
-      hsnCode: r.text('HSN CODE'),
       transport: r.text('TRANSPORT'),
       paymentTerms: r.text('PAYMENT TERMS'),
       deliveryPeriod: r.text('DELIVERY PERIOD'),
@@ -281,6 +282,7 @@ async function importPurchaseOrders(tx: Tx, rows: Row[], today: string): Promise
           description: item?.name,
           size: item?.size,
           metal: item?.metal,
+          hsnCode: r.text('HSN CODE'),
           woNo: l.text('FOR WO.'),
           deliveryDate: l.day('DELIVERY DATE'),
           qtyNos: l.quantity('NOS'),
@@ -396,7 +398,8 @@ const boughtItem = (r: Row): Partial<ItemInput> | null => {
       ...item,
       type: 'material',
       code: r.text('ITEM CODE'),
-      note: `${r.text('CATEGORY')}, HSN ${r.text('HSN')}`,
+      materialKind: MATERIAL_KIND_KEYS.find((k) => MATERIAL_KINDS[k] === r.text('CATEGORY')) ?? 'other',
+      hsnCode: r.text('HSN'),
     }
   );
 };

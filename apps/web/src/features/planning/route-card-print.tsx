@@ -1,32 +1,21 @@
-import { nameRoute, type StageType, type WorkOrderDetail, type WorkOrderStage } from '@akshar/shared';
+import { type WorkOrderDetail, type WorkOrderStage } from '@akshar/shared';
 import { Logo, PaperForm } from '../../components/common/paper-form';
+import { cn } from '../../lib/utils';
 
-/** The operations printed on every route card; a job with more of one kind adds rows. */
-const FORM: Array<[type: StageType, rows: number]> = [
-  ['cutting', 1],
-  ['turning', 3],
-  ['milling', 2],
-  ['other', 1],
-  ['inspection', 1],
-  ['dispatch', 1],
-];
 const OUTSOURCE_COLUMNS = 4;
 
 const day = (d: string | null) => (d ? d.split('-').reverse().join('-') : '');
+/** Too long for the big letters to fit the box. */
+const isLongMark = (mark: string | null) => {
+  const lines = (mark ?? '').split('\n');
+  return lines.length > 3 || lines.some((l) => l.length > 14);
+};
 const good = (s: WorkOrderStage) => (s.receivedQty === null ? '' : s.receivedQty - (s.rejectedQty ?? 0));
-
-function operations(stages: WorkOrderStage[]): Array<{ name: string; stage?: WorkOrderStage }> {
-  return FORM.flatMap(([type, rows]) => {
-    const own = stages.filter((s) => s.type === type);
-    return nameRoute(Array<StageType>(Math.max(rows, own.length)).fill(type)).map(({ name }, i) => ({
-      name: own[i]?.name ?? name,
-      stage: own[i],
-    }));
-  });
-}
 
 /** Process Route Card, as the paper one that travels with the job. */
 export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
+  // The operations of this job only. Work sent out has its own table below.
+  const steps = wo.stages.filter((s) => s.type !== 'outsource');
   const sent = wo.stages.filter((s) => s.type === 'outsource');
   const columns = Array.from({ length: Math.max(OUTSOURCE_COLUMNS, sent.length) }, (_, i) => sent[i]);
   const outsource: Array<[string, (s: WorkOrderStage) => string | number | null]> = [
@@ -176,22 +165,22 @@ export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
               </tr>
             </thead>
             <tbody>
-              {operations(wo.stages).map(({ name, stage: s }) => {
-                const blank = s?.status === 'done' ? '-' : '';
+              {steps.map((s) => {
+                const blank = s.status === 'done' ? '-' : '';
                 return (
-                  <tr key={name} className="route-step h-[7.4mm]">
-                    <td className="whitespace-nowrap text-left">{name}</td>
-                    <td>{s?.machineNo ?? blank}</td>
-                    <td>{s?.cycleTimeSec ?? blank}</td>
-                    <td className="whitespace-nowrap">{day(s?.startedOn ?? null)}</td>
-                    <td>{s?.receivedQty}</td>
-                    <td>{s?.rejectedQty}</td>
-                    <td>{s ? good(s) : null}</td>
-                    <td>{s?.totalTimeMin ?? blank}</td>
-                    <td className="whitespace-nowrap">{day(s?.completedOn ?? null)}</td>
-                    <td>{s?.status === 'done' ? 'OK' : null}</td>
-                    <td>{s?.efficiency?.toFixed(2)}</td>
-                    <td className="text-[9px]">{s?.operatorName}</td>
+                  <tr key={s.id} className="route-step h-[7.4mm]">
+                    <td className="whitespace-nowrap text-left">{s.name}</td>
+                    <td>{s.machineNo ?? blank}</td>
+                    <td>{s.cycleTimeSec ?? blank}</td>
+                    <td className="whitespace-nowrap">{day(s.startedOn)}</td>
+                    <td>{s.receivedQty}</td>
+                    <td>{s.rejectedQty}</td>
+                    <td>{good(s)}</td>
+                    <td>{s.totalTimeMin ?? blank}</td>
+                    <td className="whitespace-nowrap">{day(s.completedOn)}</td>
+                    <td>{s.status === 'done' ? 'OK' : null}</td>
+                    <td>{s.efficiency?.toFixed(2)}</td>
+                    <td className="text-[9px]">{s.operatorName}</td>
                   </tr>
                 );
               })}
@@ -212,9 +201,15 @@ export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
                 {outsource.map(([label, value], i) => (
                   <tr key={i} className="h-[5.6mm]">
                     {i === 0 ? (
-                      <td rowSpan={4} className="w-[26.5%] text-[24px] leading-tight" style={{ fontWeight: 400 }}>
-                        {wo.heatNo ? <p>{`${initialsOf(company.name)}-${wo.heatNo}`}</p> : null}
-                        <p>{wo.metal}</p>
+                      <td
+                        rowSpan={4}
+                        className={cn(
+                          'w-[26.5%] whitespace-pre-line leading-tight [overflow-wrap:anywhere]',
+                          isLongMark(wo.marking) ? 'text-[13px]' : 'text-[24px]',
+                        )}
+                        style={{ fontWeight: 400 }}
+                      >
+                        {wo.marking}
                       </td>
                     ) : null}
                     {i === 4 ? (
@@ -236,11 +231,3 @@ export function RouteCardPrint({ wo }: { wo: WorkOrderDetail }) {
     </PaperForm>
   );
 }
-
-/** "ae" for Akshar Engineers, the mark put on its parts before the heat number. */
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toLowerCase())
-    .join('');

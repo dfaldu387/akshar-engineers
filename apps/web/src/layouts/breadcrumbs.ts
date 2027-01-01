@@ -5,6 +5,7 @@ export interface Crumb {
 
 const LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
+  live: 'Live Dashboard',
   chat: 'Team Chat',
   customers: 'Customers',
   'sales-orders': 'Sales Orders',

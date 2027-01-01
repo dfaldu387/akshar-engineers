@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_VERSION,
+  GO_LIVE_DATE,
   type ChatEvent,
   type ChatHome,
   type ChatMessage,
@@ -463,8 +464,10 @@ describe('chat page', () => {
 });
 
 describe('development notice', () => {
-  it('names the version', () => {
+  it('names the version and the go-live date', () => {
     render(<DevelopmentNotice />);
-    expect(screen.getByRole('note')).toHaveTextContent(`under development·Version ${APP_VERSION}`);
+    expect(screen.getByRole('note')).toHaveTextContent(
+      `This system is under development·Version ${APP_VERSION}·Go-live on ${GO_LIVE_DATE}`,
+    );
   });
 });

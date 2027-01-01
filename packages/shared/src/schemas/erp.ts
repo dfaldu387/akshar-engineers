@@ -4,6 +4,7 @@ import {
   ITEM_GROUPS,
   ITEM_TYPES,
   MACHINE_PROCESSES,
+  MATERIAL_KIND_KEYS,
   ORDER_MODE_KEYS,
   ORDER_STATUSES,
 } from '../constants/erp.js';
@@ -12,9 +13,12 @@ import { shiftMinutes } from '../lib/production.js';
 import { pageQuerySchema } from './admin.js';
 import {
   amountField,
+  blankToNull,
   dateField,
   documentNo,
+  hsnField,
   optionalDate,
+  optionalHsn,
   optionalId,
   optionalInt,
   optionalWeight,
@@ -127,7 +131,6 @@ export const purchaseOrderSchema = z.object({
   supplierId: requiredId('Supplier'),
   orderMode: z.enum(ORDER_MODE_KEYS),
   reference: text(120),
-  hsnCode: text(20),
   transport: text(120),
   paymentTerms: text(120),
   deliveryPeriod: text(120),
@@ -142,6 +145,7 @@ export const purchaseOrderSchema = z.object({
           description: requiredText('Description', 200),
           size: text(80),
           metal: requiredText('Metal', 40),
+          hsnCode: optionalHsn,
           woNo: text(30).transform((v) => v?.toUpperCase() ?? null),
           deliveryDate: optionalDate,
           qtyNos: optionalInt,
@@ -275,24 +279,34 @@ export type MachinePlanInput = z.infer<typeof machinePlanSchema>;
 
 /* Parts and materials list */
 
-export const itemSchema = z.object({
-  type: z.enum(ITEM_TYPES),
-  code: text(60),
-  name: requiredText('Name', 200),
-  metal: requiredText('Metal', 40),
-  size: text(80),
-  rawWeight: optionalWeight,
-  finishWeight: optionalWeight,
-  drawingNo: text(80),
-  drawingRev: text(20),
-  note: text(500),
-  isActive: z.boolean().default(true),
-});
+export const itemSchema = z
+  .object({
+    type: z.enum(ITEM_TYPES),
+    /** Raw material only. */
+    materialKind: z.preprocess(blankToNull, z.enum(MATERIAL_KIND_KEYS).nullable()),
+    hsnCode: optionalHsn,
+    code: text(60),
+    name: requiredText('Name', 200),
+    metal: requiredText('Metal', 40),
+    size: text(80),
+    rawWeight: optionalWeight,
+    finishWeight: optionalWeight,
+    drawingNo: text(80),
+    drawingRev: text(20),
+    note: text(500),
+    isActive: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'material' && !v.materialKind) {
+      ctx.addIssue({ code: 'custom', path: ['materialKind'], message: 'Choose the type' });
+    }
+  });
 export type ItemInput = z.infer<typeof itemSchema>;
 export const itemListQuerySchema = pageQuerySchema.extend({
   search,
   type: z.enum(ITEM_TYPES).optional(),
   group: z.enum(ITEM_GROUPS).optional(),
+  materialKind: z.enum(MATERIAL_KIND_KEYS).optional(),
   includeInactive: flag,
 });
 export type ItemListQuery = z.infer<typeof itemListQuerySchema>;
@@ -372,10 +386,7 @@ export const invoiceSchema = z.object({
     .array(
       z.object({
         dispatchId: requiredId('Dispatch'),
-        hsnCode: z
-          .string()
-          .trim()
-          .regex(/^\d{4}(\d{2}){0,2}$/, 'HSN code has 4, 6 or 8 digits'),
+        hsnCode: hsnField,
       }),
     )
     .min(1, 'Choose at least one dispatch')

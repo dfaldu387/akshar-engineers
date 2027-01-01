@@ -14,6 +14,10 @@ const MASTER_COOKIE_PATH = '/api/v1/master';
 /** The refresh cookie is only sent to the auth routes that need it. */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
 
+/** The key of a connected television, sent to its own routes only. */
+export const TV_COOKIE = 'tv_key';
+const TV_COOKIE_PATH = '/api/v1/tv';
+
 const base: CookieOptions = {
   secure: env.COOKIE_SECURE,
   sameSite: 'strict',
@@ -56,4 +60,9 @@ export function setMasterCookies(res: Response, token: string, maxAge: number): 
 export function clearMasterCookies(res: Response): void {
   res.clearCookie(MASTER_COOKIE, { ...base, httpOnly: true, path: MASTER_COOKIE_PATH });
   res.clearCookie(MASTER_CSRF_COOKIE, { ...base, httpOnly: false, path: '/' });
+}
+
+/** Browsers keep a cookie for 400 days at most. It is set again while the screen is in use. */
+export function setTvCookie(res: Response, key: string): void {
+  res.cookie(TV_COOKIE, key, { ...base, httpOnly: true, path: TV_COOKIE_PATH, maxAge: 400 * 86_400_000 });
 }

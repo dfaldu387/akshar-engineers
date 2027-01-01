@@ -9,6 +9,7 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { cn } from '../../lib/utils';
 import {
   changePasswordSchema,
+  describeDevice,
   profileUpdateSchema,
   type AdminProfile,
   type ChangePasswordInput,
@@ -473,7 +474,7 @@ function SessionsCard({ canEdit }: { canEdit: boolean }) {
                   <Monitor className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 truncate text-sm font-medium text-foreground">
-                      {summarizeAgent(s.userAgent)}
+                      {describeDevice(s.userAgent)}
                       {s.isCurrent ? <Badge tone="primary">This device</Badge> : null}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -503,31 +504,6 @@ function SessionsCard({ canEdit }: { canEdit: boolean }) {
       </CardContent>
     </Card>
   );
-}
-
-function summarizeAgent(ua: string | null): string {
-  if (!ua) return 'Unknown device';
-  const browser = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Browser';
-  const os = /Windows/.test(ua)
-    ? 'Windows'
-    : /Mac OS/.test(ua)
-      ? 'macOS'
-      : /Android/.test(ua)
-        ? 'Android'
-        : /iPhone|iPad/.test(ua)
-          ? 'iOS'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : 'Unknown OS';
-  return `${browser} on ${os}`;
 }
 
 function ActivityCard({ profile }: { profile: AdminProfile }) {

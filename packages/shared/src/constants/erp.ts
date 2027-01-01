@@ -66,6 +66,16 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   material: 'Raw material',
 };
 
+/** Kinds of bought material, each with its own form in the Item Master. */
+export const MATERIAL_KINDS = {
+  bar: 'RM-Bar',
+  casting: 'RM-Casting',
+  ready_made: 'Ready Made',
+  other: 'Other',
+} as const;
+export type MaterialKind = keyof typeof MATERIAL_KINDS;
+export const MATERIAL_KIND_KEYS = Object.keys(MATERIAL_KINDS) as [MaterialKind, ...MaterialKind[]];
+
 /** Columns of the Monthly Rejection Register (F/QC/07). */
 export const REJECTION_REASONS = ['sl', 'crack', 'turning', 'milling', 'other', 'material'] as const;
 export type RejectionReason = (typeof REJECTION_REASONS)[number];

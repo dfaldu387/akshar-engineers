@@ -53,12 +53,10 @@ export interface WorkOrderStage {
   receivedQty: number | null;
   rejectedQty: number | null;
   totalTimeMin: number | null;
-  weightAfter: number | null;
   /** Rejected pieces by cause; null when none were rejected or the split was not recorded. */
   rejections: Partial<Record<RejectionReason, number>> | null;
   /** (cycle time × received) ÷ total time, as printed on the route card. */
   efficiency: number | null;
-  reportNo: string | null;
   note: string | null;
   holdReason: HoldReason | null;
   holdNote: string | null;
@@ -85,6 +83,8 @@ export interface WorkOrderDetail extends WorkOrderListItem {
   issuedNos: number | null;
   /** Issues and returns recorded from stock. While there are any, the issued material above is worked out from them. */
   materialIssues: Array<{ id: string; issueNo: string; issuedOn: string; kind: 'issue' | 'return' }>;
+  /** Typed by hand; printed in the marking box of the route card. */
+  marking: string | null;
   remarks: string | null;
   createdBy: string | null;
   createdAt: string;

@@ -104,6 +104,8 @@ describe('sales order form', () => {
     const gland: Item = {
       id: 'g',
       type: 'other',
+      materialKind: null,
+      hsnCode: null,
       code: null,
       name: '32 FB/40 RP GLAND',
       metal: 'SS410',
@@ -447,6 +449,7 @@ it('puts the new pages in the menu and trail by permission', () => {
   expect(buildCrumbs('/item-master').map((c) => c.label)).toEqual(['Purchase', 'Item Master']);
   expect(buildCrumbs('/job-cards/abc').map((c) => c.label)).toEqual(['Production', 'Job Cards', 'Details']);
   expect(menu('sales.view', 'reports.view')).toEqual([
+    ['live', undefined],
     ['sales', ['customers', 'sales-orders']],
     ['reports', undefined],
   ]);

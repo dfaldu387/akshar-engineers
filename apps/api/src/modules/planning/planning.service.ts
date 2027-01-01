@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import {
   JOB_STATES,
+  MAX_ROUTE_STAGES,
   STAGE_TYPES,
   defaultRejectionReason,
   nameRoute,
@@ -61,9 +62,7 @@ function toStage(r: StageRow): WorkOrderStage {
     rejectedQty: r.rejectedQty,
     rejections: r.rejections,
     totalTimeMin,
-    weightAfter: r.weightAfter,
     efficiency: efficiency === null ? null : Math.round(efficiency * 100) / 100,
-    reportNo: r.reportNo,
     note: r.note,
     holdReason: r.holdReason as HoldReason | null,
     holdNote: r.holdNote,
@@ -100,6 +99,62 @@ const liveIssues = (workOrderId: string, executor: typeof db | Tx = db) =>
     .from(materialIssues)
     .where(and(eq(materialIssues.workOrderId, workOrderId), isNull(materialIssues.cancelledAt)))
     .orderBy(asc(materialIssues.issuedOn), asc(materialIssues.createdAt));
+
+/** Puts operations that were missed into the route. What is finished or under way stays as it is. */
+async function addStages(
+  tx: Tx,
+  wo: WorkOrderRow,
+  added: WorkOrderUpdateInput['newStages'],
+  req: Request,
+): Promise<void> {
+  const route: Array<StageRow | { type: StageType; name: string }> = await stagesOf(wo.id, tx);
+  if (route.length + added.length > MAX_ROUTE_STAGES) {
+    throw fieldError('newStages', `A route can have up to ${MAX_ROUTE_STAGES} processes`);
+  }
+  const names: string[] = [];
+  for (const { type, before } of added) {
+    const at = route.findIndex((s) => 'id' in s && s.id === before);
+    const next = route[at] as StageRow | undefined;
+    if (!next) throw errors.conflict('This work order was changed by someone else. Reload it and try again.');
+    if (next.status === 'done' || next.startedOn) {
+      throw fieldError('newStages', `${next.name} has already started, so a process cannot be added before it`);
+    }
+    // Stages already on the printed card keep their names, so a new one takes the next free number.
+    const same = route.filter((s) => s.type === type).length;
+    let name = nameRoute(Array<StageType>(same + 1).fill(type))[same]!.name;
+    for (let n = same + 2; route.some((s) => s.name === name); n++) {
+      name = nameRoute(Array<StageType>(n).fill(type))[n - 1]!.name;
+    }
+    route.splice(at, 0, { type, name });
+    names.push(name);
+  }
+  // From the end, so that no two stages share a place on the way.
+  for (let i = route.length - 1; i >= 0; i--) {
+    const s = route[i]!;
+    if ('id' in s && s.sequence !== i + 1) {
+      await tx
+        .update(workOrderStages)
+        .set({ sequence: i + 1 })
+        .where(eq(workOrderStages.id, s.id));
+    }
+  }
+  await tx
+    .insert(workOrderStages)
+    .values(route.flatMap((s, i) => ('id' in s ? [] : [{ ...s, workOrderId: wo.id, sequence: i + 1 }])));
+  for (const stage of names) {
+    await logActivity(
+      tx,
+      {
+        actorId: req.auth!.adminId,
+        action: 'work_order.stage_added',
+        entityType: 'work_order',
+        entityId: wo.id,
+        metadata: { woNo: wo.woNo, stage },
+      },
+      req,
+    );
+  }
+}
 
 const SORT = {
   wo: natural(sql`j.wo_no`),
@@ -239,6 +294,7 @@ export const planningService = {
       issuedKg: wo.issuedKg,
       issuedNos: wo.issuedNos,
       materialIssues: issues,
+      marking: wo.marking,
       remarks: wo.remarks,
       createdBy: head!.createdBy,
       createdAt: wo.createdAt.toISOString(),
@@ -284,10 +340,11 @@ export const planningService = {
     return this.get(id);
   },
 
-  async update(id: string, input: WorkOrderUpdateInput, req: Request): Promise<WorkOrderDetail> {
+  async update(id: string, { newStages, ...input }: WorkOrderUpdateInput, req: Request): Promise<WorkOrderDetail> {
     if (input.cardDate > (await shopToday())) throw fieldError('cardDate', 'Route card date cannot be in the future');
     await withTransaction(async (tx) => {
       const before = await lockWorkOrder(id, tx);
+      if (newStages.length) await addStages(tx, before, newStages, req);
       // Material issued from stock is worked out from the issues, so the form cannot overwrite it.
       if ((await liveIssues(id, tx)).length) for (const k of ISSUED_FIELDS) delete (input as Partial<typeof input>)[k];
       const changed = Object.entries(input)

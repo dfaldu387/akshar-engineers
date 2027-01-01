@@ -68,7 +68,8 @@ export const partyService = {
 };
 
 export const itemService = {
-  list: (params: ListParams & { group: ItemGroup; type?: string }) => api.get<Item[]>('/items', params) as Page<Item>,
+  list: (params: ListParams & { group: ItemGroup; type?: string; materialKind?: string }) =>
+    api.get<Item[]>('/items', params) as Page<Item>,
   options: async () => (await api.get<Item[]>('/items/options')).data,
   save: (id: string | null, input: ItemInput) =>
     id ? api.put<Item>(`/items/${id}`, input) : api.post<Item>('/items', input),

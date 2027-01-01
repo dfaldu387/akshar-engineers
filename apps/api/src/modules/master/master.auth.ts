@@ -8,6 +8,7 @@ import { clientIp } from '../../utils/audit.js';
 import { clearMasterCookies, MASTER_COOKIE, setMasterCookies } from '../../utils/cookies.js';
 import { dummyPasswordHash, hashPassword, randomToken, sha256, verifyPassword } from '../../utils/crypto.js';
 import { errors } from '../../utils/errors.js';
+import { announceSignIn } from '../../utils/slack.js';
 
 /** A working day. The master admin signs in again after that; the session is not extended by use. */
 const SESSION_MS = 12 * 60 * 60_000;
@@ -58,6 +59,7 @@ export async function masterLogin(input: LoginInput, req: Request, res: Response
     await tx.insert(masterActivity).values({ adminId: admin.id, action: 'Signed in', ipAddress });
   });
   setMasterCookies(res, token, SESSION_MS);
+  announceSignIn({ name: admin.fullName, role: 'Master admin', place: 'Master panel' }, req);
   return { id: admin.id, email: admin.email, fullName: admin.fullName };
 }
 

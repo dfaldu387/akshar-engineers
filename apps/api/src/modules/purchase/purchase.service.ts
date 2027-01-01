@@ -66,7 +66,7 @@ export const PURCHASE_ORDERS = sql`
   ) t`;
 
 const LINE_COLUMNS = sql`
-  l.id, l.item_code as "itemCode", l.description, l.size, l.metal, l.wo_no as "woNo", l.delivery_date::text as "deliveryDate",
+  l.id, l.item_code as "itemCode", l.description, l.size, l.metal, l.hsn_code as "hsnCode", l.wo_no as "woNo", l.delivery_date::text as "deliveryDate",
   l.qty_nos as "qtyNos", l.qty_kg::float8 as "qtyKg", l.rate_basis as "rateBasis", l.rate::float8 as rate,
   l.received_nos as "receivedNos", l.received_kg::float8 as "receivedKg"`;
 
@@ -138,7 +138,7 @@ export const purchaseService = {
       Omit<PurchaseOrderDetail, 'supplier' | 'lines' | 'receipts' | 'totals'> & { supplierId: string }
     >(sql`
       select o.id, o.po_no as "poNo", o.order_date::text as "orderDate", o.supplier_id as "supplierId",
-        o.order_mode as "orderMode", o.reference, o.hsn_code as "hsnCode", o.transport, o.payment_terms as "paymentTerms",
+        o.order_mode as "orderMode", o.reference, o.transport, o.payment_terms as "paymentTerms",
         o.delivery_period as "deliveryPeriod", o.terms, o.gst_rate::float8 as "gstRate", o.state_code as "stateCode",
         o.status, a.full_name as "createdBy"
       from (${PURCHASE_ORDERS}) o left join admins a on a.id = o.created_by where o.id = ${id}`);

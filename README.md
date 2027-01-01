@@ -11,12 +11,12 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 
 ## Features
 
-- **Production planning** – work orders (the **WIP** page) follow a route (cutting, turning, milling, outsource, inspection, dispatch). The planning board shows which stage each job is in, for how long, and flags it as stuck once it exceeds that stage's day limit. Each work order is a digital route card (F/PRD/04) with start, complete, hold, resume and reopen.
+- **Production planning** – work orders (the **WIP** page) follow a route (cutting, turning, milling, outsource, inspection, dispatch). The planning board shows which stage each job is in, for how long, and flags it as stuck once it exceeds that stage's day limit. Each work order is a digital route card (F/PRD/04) with start, complete, hold, resume and reopen. A process that was missed can be added under **Edit details**, after the work already finished. The printed card shows the job's own processes and the marking typed on it.
 - **Authentication** – login, forgot/reset password, access JWT (15 min) with rotating refresh sessions (7-day sliding), HttpOnly cookies, CSRF double-submit protection, account lockout after repeated failures, login rate limiting, login history.
 - **Profile** – personal information, avatar upload (PNG/JPEG/WebP, magic-byte checked), password change (signs out other sessions), session list with revoke, account activity.
 - **Sales** – customers and sales orders (Order Acceptance, F/MKT/08) with GST, totals, a remark for each item and printing. Goods are dispatched against each item, either directly or by raising a work order: completing its Dispatch stage records the dispatch on the order.
 - **Purchase** – suppliers, purchase orders (F/PUR/01) and goods receipts by heat number. One receipt may cover several orders. Status and balances are always worked out from what was received.
-- **Finish Product** (under Sales) and **Item Master** (under Purchase, raw material only) – each part or material is saved once (name, metal, size, code, weights, drawing). Products are picked on sales and work orders, raw material on purchase orders, material issues and opening stock. Orders keep their own copy, so editing the list never changes them.
+- **Finish Product** (under Sales) and **Item Master** (under Purchase, raw material only: RM-Bar, RM-Casting, Ready Made or Other, each with its HSN code) – each part or material is saved once (name, metal, size, code, weights, drawing). Products are picked on sales and work orders, raw material on purchase orders, material issues and opening stock. Orders keep their own copy, so editing the list never changes them.
 - **Material stock** – every batch and heat in the store with its balance in kg and nos. Goods receipts add to it; material already in the store is entered as opening stock; a physical count corrects it and records the difference. Balances are derived from the movements and can never go below zero.
 - **Material issue** – material issued to a work order, and surplus returned, on numbered slips. The "Issued Material Details" of the route card fill in from the slips. A goods receipt cannot be cancelled while its material is in use.
 - **Tax invoices** – raised from dispatches that have not been billed, one customer and GST rate per invoice, with HSN codes and three marked copies for printing. Numbers continue in the style of the last invoice of the financial year. An invoice cannot be edited, only cancelled, which frees its dispatches. E-invoice (IRN) and e-way bill portals are not connected; the e-way bill number is typed in.
@@ -30,6 +30,7 @@ database/       Migrations: `migrations` for each company, `platform-migrations`
 - **Day-end report** – sent to `#day-end` once a day (20:00 Indian time unless changed in Settings) to everyone with `reports.view`: production, stages completed, dispatches, new orders, purchase and store, stuck and overdue jobs. It has quantities, no prices. If the API was down at that time, it follows later the same day.
 - **KPI dashboard** – the start page. _Today_: pieces and value to dispatch, late order items, late purchase orders, stock, dispatches without invoice, stuck jobs. _Performance_ for this month, 3 or 6 months or the financial year, against the same stretch before: orders, on-time delivery, lead time, rejection, machine efficiency, purchase, invoicing. Everyone sees only the parts their permissions cover.
 - **AI access (MCP)** – an AI program can read the ERP at `/api/v1/mcp`. See [AI access](#ai-access-mcp).
+- **Live dashboard** (`/live`, permission `reports.view`) – what the company did today: new orders, material in and out, operations done, good and rejected pieces, dispatch, jobs at every stage, every machine, who entered what. Renews itself every 15 seconds; any earlier day can be opened. `/tv` shows the same on a television, see below.
 - **Dashboard** – live counts from PostgreSQL (users, roles, permissions, sign-ins by range), role distribution and status charts, recent activity.
 - **User management** – search, status and role filters, pagination, create/edit/deactivate/delete, role assignment with anti-escalation checks.
 - **RBAC** – roles, granular `module.action` permissions, permission matrix with preview before save, deny-by-default, Super Admin role locked, last-Super-Admin protection.
@@ -134,6 +135,17 @@ If a port is in use, the next free one is taken and the address is printed at th
 - API health: http://localhost:4000/api/v1/health
 - Swagger UI (non-production): http://localhost:4000/api/docs
 
+## Live dashboard on a television
+
+1. Open `https://<host>/tv` in the browser of the TV. It shows a code of 6 digits.
+2. In the ERP: **Live Dashboard → Show on TV**, type the code and a name (needs `settings.edit`).
+
+- The TV stays connected after a restart, until it is disconnected in the same dialog. Its key opens this one page, read-only, without prices; only a hash of the key is stored.
+- Clicking a job (or choosing it with the remote) opens its whole process: every operation with machine, operator, pieces and days. It goes back to the dashboard after 3 minutes without input.
+- It fits itself to any screen, lying or upright, and turns long lists by itself; only a phone scrolls. It loads anew every 6 hours, which also brings new versions.
+- The web build targets browsers from about 2019 on. If the browser of a TV is older, use a TV stick or a small computer on its HDMI port.
+- Codes are kept in the memory of the API for 10 minutes: restarting it means a new code, connected TVs are not affected.
+
 ## AI access (MCP)
 
 Make a key under **Settings → AI access (MCP)** (needs `settings.edit`). It is shown once; only a hash is stored. In Claude Code:
@@ -176,6 +188,13 @@ See `.env.example` for every variable. Key settings:
 | `HUDDLE_STUN_URLS`                                    | Lets huddles connect between different networks, e.g. `stun:turn.example.com:3478`. |
 | `HUDDLE_TURN_URLS`                                    | Passes huddles on when a firewall blocks a direct connection (coturn).              |
 | `HUDDLE_TURN_SECRET`                                  | `static-auth-secret` of that coturn server. Passwords made from it last 12 hours.   |
+
+## Sign-in messages in Slack
+
+1. In Slack, make an app with an incoming webhook for the wanted channel (api.slack.com/apps → Create New App → From scratch → Incoming Webhooks → Add New Webhook to Workspace).
+2. Put its address in `apps/api/.env` as `SLACK_LOGIN_WEBHOOK_URL=` and restart the API.
+
+Every sign-in to the ERP (all companies) and the master panel then posts the name, role, company, device and time. Email addresses and IP addresses are not sent. Opening the ERP while still signed in is not a sign-in. A sign-in never waits for Slack; failures are written to the server log as `[slack]`.
 
 ## Security notes
 

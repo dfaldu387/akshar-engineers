@@ -111,9 +111,11 @@ export function SalesOrderPrint({ order }: { order: SalesOrderDetail }) {
   );
 }
 
-/** Purchase Order (F/PUR/01). Bought pieces add a Nos column; the HSN code then moves up to the heading. */
+/** Purchase Order (F/PUR/01). Bought pieces add a Nos column; an HSN code shared by all then moves up to the heading. */
 export function PurchaseOrderPrint({ order }: { order: PurchaseOrderDetail }) {
   const inNos = order.lines.some((l) => l.qtyNos);
+  const hsnCodes = new Set(order.lines.map((l) => l.hsnCode));
+  const hsnInRows = !inNos || hsnCodes.size > 1;
   const t = order.totals;
   const half = (order.gstRate / 2).toFixed(2);
   const columns: PaperColumn<PurchaseOrderLine>[] = [
@@ -132,15 +134,27 @@ export function PurchaseOrderPrint({ order }: { order: PurchaseOrderDetail }) {
       },
     },
     { header: 'Delivery Dt', width: '11.5%', align: 'center', cell: (l) => paperDay(l.deliveryDate) },
-    inNos
-      ? {
-          header: 'Qty (Nos)',
-          width: '10%',
-          align: 'right',
-          cell: (l) => l.qtyNos,
-          total: sum(order.lines, (l) => l.qtyNos),
-        }
-      : { header: 'HSN', width: '10%', align: 'center', cell: () => order.hsnCode },
+    ...(hsnInRows
+      ? [
+          {
+            header: 'HSN',
+            width: '10%',
+            align: 'center',
+            cell: (l) => l.hsnCode,
+          } satisfies PaperColumn<PurchaseOrderLine>,
+        ]
+      : []),
+    ...(inNos
+      ? [
+          {
+            header: 'Qty (Nos)',
+            width: '10%',
+            align: 'right',
+            cell: (l) => l.qtyNos,
+            total: sum(order.lines, (l) => l.qtyNos),
+          } satisfies PaperColumn<PurchaseOrderLine>,
+        ]
+      : []),
     {
       header: 'Qty (KGS)',
       width: '11%',
@@ -176,7 +190,7 @@ export function PurchaseOrderPrint({ order }: { order: PurchaseOrderDetail }) {
                   ['Date', paperDay(order.orderDate)],
                   ['Your Reference', order.reference],
                   ['Prepared By', order.createdBy],
-                  ...(inNos ? ([['HSN Code', order.hsnCode]] as Array<[string, string | null]>) : []),
+                  ...(!hsnInRows ? ([['HSN Code', [...hsnCodes][0] ?? null]] as Array<[string, string | null]>) : []),
                 ]}
               />
             </div>

@@ -261,7 +261,7 @@ describe('sales, purchase, production and reports', () => {
         suppliers: 'code name gstin state contact',
         'goods-receipts': 'no date supplier po challan invoice nos kg',
         invoices: 'no date customer orders taxable total',
-        items: 'name metal size type code weight drawing',
+        items: 'name metal size type kind hsn code weight drawing',
         stock: 'material metal batch heat source kg nos value',
         'material-issues': 'no date wo material kg nos',
         'production/job-cards': 'no job operation machine operator made rejected status',
@@ -446,6 +446,20 @@ describe('sales, purchase, production and reports', () => {
         lines: [{ ...BALL, qtyKg: '' }],
       });
       expect(paths(bad)).toEqual(['lines.0.qtyKg']);
+    });
+
+    it('keeps an HSN code for each item', async () => {
+      const lines = [{ ...BALL, hsnCode: '73251000' }, { ...BALL, hsnCode: '722220' }, BALL];
+      const po = await purchaseOrder({ lines });
+      expect(po.lines.map((l) => l.hsnCode)).toEqual(['73251000', '722220', null]);
+      const bad = await sa.post('/api/v1/purchase-orders', {
+        supplierId: po.supplier.id,
+        orderDate: day(),
+        orderMode: 'po',
+        gstRate: 18,
+        lines: [{ ...BALL, hsnCode: '12' }],
+      });
+      expect(paths(bad)).toEqual(['lines.0.hsnCode']);
     });
 
     it('receives in batches, tracks what is pending, and undoes a cancelled receipt', async () => {
@@ -744,7 +758,24 @@ describe('sales, purchase, production and reports', () => {
       expect(await ok(sa.get('/api/v1/items?search=ss410&type=other'), 200)).toHaveLength(1);
       expect(await ok(sa.get('/api/v1/items?type=ball'), 200)).toHaveLength(0);
       // Raw material has a list of its own.
-      await ok(sa.post('/api/v1/items', { type: 'material', name: '20 MM BLACK', metal: 'SS316L' }), 201);
+      await ok(
+        sa.post('/api/v1/items', {
+          type: 'material',
+          materialKind: 'bar',
+          hsnCode: '722220',
+          name: '20 MM BLACK',
+          metal: 'SS316L',
+        }),
+        201,
+      );
+      expect(paths(await sa.post('/api/v1/items', { type: 'material', name: '30 MM BLACK', metal: 'SS304' }))).toEqual([
+        'materialKind',
+      ]);
+      const odd = { type: 'material', materialKind: 'casting', name: 'BALL', metal: 'CF8', hsnCode: '7222A' };
+      expect(paths(await sa.post('/api/v1/items', odd))).toEqual(['hsnCode']);
+      const bars = await ok(sa.get('/api/v1/items?group=material&materialKind=bar&search=7222'), 200);
+      expect(bars).toMatchObject([{ name: '20 MM BLACK', materialKind: 'bar', hsnCode: '722220' }]);
+      expect(await ok(sa.get('/api/v1/items?group=material&materialKind=casting'), 200)).toHaveLength(0);
       const inGroup = async (g: string) =>
         (await ok(sa.get(`/api/v1/items?group=${g}`), 200)).map((i: { type: string }) => i.type);
       expect(await inGroup('material')).toEqual(['material']);

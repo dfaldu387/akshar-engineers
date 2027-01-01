@@ -206,12 +206,12 @@ export function PaperSign({ company, className = '' }: { company: CompanyProfile
   );
 }
 
-/** "R04BA048-SS316L-Ø48 MM BLACK BAR" for bar, whose name holds the size; "C28SE065-65 MM Solid Ball~CF8" for the rest. */
+/** "R04BA048-SS316L-Ø48 MM BLACK BAR" for bar, whose name holds the size, and anything without one; "C28SE065-65 MM Solid Ball~CF8" for the rest. */
 export function materialText(
   l: { itemCode: string | null; description: string; size: string | null; metal: string },
   metalInName = true,
 ): { name: string; size: string | null; isBar: boolean } {
-  const isBar = !!l.size && l.description.includes(l.size);
+  const isBar = !l.size || l.description.includes(l.size);
   if (isBar) return { name: [l.itemCode, l.metal, l.description].filter(Boolean).join('-'), size: null, isBar };
   const name = [l.itemCode, l.description].filter(Boolean).join('-');
   return { name: metalInName ? `${name}~${l.metal}` : name, size: l.size, isBar };

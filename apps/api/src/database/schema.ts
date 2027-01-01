@@ -1,4 +1,12 @@
-import type { ChatRecordType, ItemType, MachineProcess, OrderMode, RateBasis, RejectionReason } from '@akshar/shared';
+import type {
+  ChatRecordType,
+  ItemType,
+  MachineProcess,
+  MaterialKind,
+  OrderMode,
+  RateBasis,
+  RejectionReason,
+} from '@akshar/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -282,6 +290,7 @@ export const workOrders = pgTable(
     heatNo: varchar('heat_no', { length: 60 }),
     issuedKg: weight('issued_kg'),
     issuedNos: integer('issued_nos'),
+    marking: varchar('marking', { length: 100 }),
     remarks: text('remarks'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => admins.id, { onDelete: 'set null' }),
@@ -318,6 +327,7 @@ export const workOrderStages = pgTable(
     /** Rejected pieces by cause, for the monthly rejection register. */
     rejections: jsonb('rejections').$type<Partial<Record<RejectionReason, number>>>(),
     totalTimeMin: integer('total_time_min'),
+    /** Weight after and report no. are no longer asked for or shown. Older entries are kept. */
     weightAfter: weight('weight_after'),
     reportNo: varchar('report_no', { length: 60 }),
     note: text('note'),
@@ -385,6 +395,8 @@ export const items = pgTable(
   {
     id: id(),
     type: varchar('type', { length: 10 }).$type<ItemType>().notNull(),
+    materialKind: varchar('material_kind', { length: 10 }).$type<MaterialKind>(),
+    hsnCode: varchar('hsn_code', { length: 8 }),
     code: varchar('code', { length: 60 }),
     name: varchar('name', { length: 200 }).notNull(),
     metal: varchar('metal', { length: 40 }).notNull(),
@@ -405,6 +417,7 @@ export const items = pgTable(
       sql`lower(coalesce(${t.size}, ''))`,
     ),
     check('items_type_chk', sql`${t.type} in ('ball', 'stem', 'other', 'material')`),
+    check('items_material_kind_chk', sql`${t.materialKind} in ('bar', 'casting', 'ready_made', 'other')`),
   ],
 );
 
@@ -493,7 +506,6 @@ export const purchaseOrders = pgTable(
       .references(() => parties.id, { onDelete: 'restrict' }),
     orderMode: varchar('order_mode', { length: 10 }).$type<OrderMode>().notNull().default('po'),
     reference: varchar('reference', { length: 120 }),
-    hsnCode: varchar('hsn_code', { length: 20 }),
     transport: varchar('transport', { length: 120 }),
     paymentTerms: varchar('payment_terms', { length: 120 }),
     deliveryPeriod: varchar('delivery_period', { length: 120 }),
@@ -521,6 +533,7 @@ export const purchaseOrderLines = pgTable(
     description: varchar('description', { length: 200 }).notNull(),
     size: varchar('size', { length: 80 }),
     metal: varchar('metal', { length: 40 }).notNull(),
+    hsnCode: varchar('hsn_code', { length: 20 }),
     /** Work order the material is bought for. Free text: it is often ordered before the card is raised. */
     woNo: varchar('wo_no', { length: 30 }),
     deliveryDate: date('delivery_date'),
@@ -1067,7 +1080,18 @@ export const apiTokens = pgTable(
   (t) => [index('api_tokens_admin_idx').on(t.adminId)],
 );
 
+/** Televisions that show the live dashboard. Each holds a key of its own, which reads that page and nothing else. */
+export const tvScreens = pgTable('tv_screens', {
+  id: id(),
+  name: varchar('name', { length: 60 }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  createdBy: createdBy(),
+  createdAt: createdAt(),
+});
+
 export const schema = {
+  tvScreens,
   dayEndSettings,
   dayEndReports,
   apiTokens,

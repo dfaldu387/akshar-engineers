@@ -1,12 +1,15 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { KPI_PERIODS, pageQuerySchema } from '@akshar/shared';
+import { KPI_PERIODS, liveQuerySchema, pageQuerySchema, tvConnectSchema } from '@akshar/shared';
 import { asyncRoute } from '../../utils/async.js';
 import { sendOk } from '../../utils/response.js';
 import { parse } from '../../middleware/validate.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { requirePermission } from '../../middleware/authorize.js';
+import { actorHas, requirePermission } from '../../middleware/authorize.js';
 import { dashboardService } from './dashboard.service.js';
+import { liveService } from '../live/live.service.js';
+import { tvService } from '../live/tv.service.js';
+import { uuidParam } from '../../utils/query.js';
 import { kpisService } from './kpis.service.js';
 
 export const dashboardRouter = Router();
@@ -52,6 +55,58 @@ dashboardRouter.get(
   asyncRoute(async (req: Request, res: Response) =>
     sendOk(res, await kpisService.get(parse(z.enum(KPI_PERIODS).default('quarter'), req.query.period), req)),
   ),
+);
+
+/**
+ * @openapi
+ * /dashboard/live:
+ *   get:
+ *     tags: [Dashboard]
+ *     summary: One day at the company, without prices. Parts the reader may not see are null.
+ *     parameters:
+ *       - { name: day, in: query, schema: { type: string, format: date }, description: Today when left out }
+ *     responses:
+ *       200: { description: The day }
+ * /dashboard/screens:
+ *   get:
+ *     tags: [Dashboard]
+ *     summary: Televisions connected to the live dashboard
+ *     responses:
+ *       200: { description: Screens }
+ *   post:
+ *     tags: [Dashboard]
+ *     summary: Connect the television that shows this code (DELETE /dashboard/screens/{id} disconnects it)
+ *     responses:
+ *       201: { description: Connected }
+ */
+dashboardRouter.get(
+  '/live',
+  requirePermission('reports.view'),
+  asyncRoute(async (req: Request, res: Response) =>
+    sendOk(res, await liveService.get((p) => actorHas(req, p), parse(liveQuerySchema, req.query).day)),
+  ),
+);
+const mayConnect = requirePermission('reports.view', 'settings.edit');
+dashboardRouter.get(
+  '/screens',
+  mayConnect,
+  asyncRoute(async (_req: Request, res: Response) => sendOk(res, await tvService.list())),
+);
+dashboardRouter.post(
+  '/screens',
+  mayConnect,
+  asyncRoute(async (req: Request, res: Response) => {
+    await tvService.connect(parse(tvConnectSchema, req.body), req);
+    sendOk(res, { ok: true }, 201);
+  }),
+);
+dashboardRouter.delete(
+  '/screens/:id',
+  mayConnect,
+  asyncRoute(async (req: Request, res: Response) => {
+    await tvService.remove(uuidParam(req), req);
+    sendOk(res, { ok: true });
+  }),
 );
 
 /**

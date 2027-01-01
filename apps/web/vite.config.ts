@@ -22,7 +22,8 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
-    target: 'es2022',
+    // Browsers built into televisions are years behind, and /tv has to run there.
+    target: ['es2019', 'chrome76', 'safari13.1', 'firefox78'],
     rollupOptions: {
       output: {
         // Split heavy, rarely-changing vendors so they cache independently of app code.

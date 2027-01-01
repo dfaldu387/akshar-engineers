@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { companyByEmail, companyById, companyProfile, firstCompany } from '../../database/companies.js';
 import { currentCompany, db, enterCompany, withTransaction } from '../../database/db.js';
 import { errors } from '../../utils/errors.js';
+import { announceSignIn } from '../../utils/slack.js';
 import { dummyPasswordHash, hashPassword, randomToken, sha256, verifyPassword } from '../../utils/crypto.js';
 import { signAccessToken } from '../../utils/jwt.js';
 import { logActivity, clientIp, userAgentOf } from '../../utils/audit.js';
@@ -149,11 +150,12 @@ export const authService = {
       return tokens;
     });
 
-    return {
-      accessToken: issued.accessToken,
-      refreshToken: issued.refreshToken,
-      admin: await buildCurrentAdmin(admin.id),
-    };
+    const current = await buildCurrentAdmin(admin.id);
+    announceSignIn(
+      { name: current.fullName, role: current.roles.map((r) => r.name).join(', '), place: company.name },
+      req,
+    );
+    return { accessToken: issued.accessToken, refreshToken: issued.refreshToken, admin: current };
   },
 
   /** Rotates the refresh token: the old value stops working the moment a new one is issued. */

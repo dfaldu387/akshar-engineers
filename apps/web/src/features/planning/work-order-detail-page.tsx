@@ -270,6 +270,9 @@ function RouteCard({ wo }: { wo: WorkOrderDetail }) {
                 </span>
               ) : null}
             </Info>
+            <Info label="Marking details">
+              {wo.marking ? <span className="whitespace-pre-line">{wo.marking}</span> : null}
+            </Info>
             <div className="col-span-full">
               <Info label="Remarks">{wo.remarks}</Info>
             </div>
@@ -391,8 +394,6 @@ const HEADINGS: Array<[label: string, numeric?: boolean]> = [
   ['Good', true],
   ['Time (min)', true],
   ['Eff. %', true],
-  ['Wt. after', true],
-  ['Report No.'],
   ['Note'],
 ];
 
@@ -438,8 +439,6 @@ function ProcessTable({
               good,
               s.totalTimeMin,
               s.efficiency?.toFixed(2),
-              s.weightAfter?.toFixed(3),
-              s.reportNo,
               s.note,
             ];
             return (
@@ -457,7 +456,7 @@ function ProcessTable({
                     key={HEADINGS[i + 1]![0]}
                     className={cn(
                       'px-3 py-1.5 tabular-nums',
-                      i < 11 && 'whitespace-nowrap',
+                      i < cells.length - 1 && 'whitespace-nowrap',
                       HEADINGS[i + 1]![1] && 'text-right',
                       i === 6 && Number(c) > 0 && 'font-semibold text-destructive',
                     )}

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
   ORDER_MODES,
@@ -18,12 +19,13 @@ const toOptions = (map: Record<string, string>) => Object.entries(map).map(([val
 
 const COLUMNS: LineColumn[] = [
   { name: 'itemCode', label: 'Item code', width: 'w-20' },
-  { name: 'description', label: 'Description', width: 'w-44', required: true },
+  { name: 'description', label: 'Description', width: 'w-36', required: true },
   { name: 'size', label: 'Size', width: 'w-24' },
   { name: 'metal', label: 'Metal', width: 'w-16', required: true },
+  { name: 'hsnCode', label: 'HSN code', width: 'w-[5.5rem]' },
   { name: 'woNo', label: 'For WO', width: 'w-16' },
   { name: 'deliveryDate', label: 'Delivery', type: 'date', width: 'w-32' },
-  { name: 'qtyNos', label: 'Nos', type: 'number', width: 'w-16' },
+  { name: 'qtyNos', label: 'Nos', type: 'number', width: 'w-14' },
   { name: 'qtyKg', label: 'Kg', type: 'number', step: '0.001', width: 'w-20' },
   { name: 'rate', label: 'Rate (₹)', type: 'number', step: '0.01', width: 'w-20', required: true },
   { name: 'rateBasis', label: 'Rate is', type: 'select', options: toOptions(RATE_BASES), width: 'w-28' },
@@ -60,12 +62,18 @@ export function PurchaseOrderForm({ order, onClose }: { order?: PurchaseOrderDet
     },
     { name: 'orderMode', label: 'Ordered by', type: 'select', options: toOptions(ORDER_MODES), required: true },
     { name: 'reference', label: 'Your reference' },
-    { name: 'hsnCode', label: 'HSN code' },
     { name: 'gstRate', label: 'GST %', type: 'number', step: '0.01', required: true },
     { name: 'transport', label: 'Transport' },
     { name: 'paymentTerms', label: 'Payment terms' },
     { name: 'deliveryPeriod', label: 'Delivery period' },
   ];
+  const contactOf = (id: unknown) => options.find((s) => s.id === id)?.contactPerson ?? '';
+  /** The reference follows the supplier's contact person, unless another one was typed. */
+  const fillReference = (form: UseFormReturn<FieldValues>, supplierId: string) => {
+    const typed = String(form.getValues('reference') ?? '').trim();
+    if (typed && typed !== contactOf(form.getValues('supplierId'))) return;
+    form.setValue('reference', contactOf(supplierId), { shouldDirty: true });
+  };
   return (
     <RecordDialog<PurchaseOrderInput>
       schema={purchaseOrderSchema}
@@ -94,14 +102,25 @@ export function PurchaseOrderForm({ order, onClose }: { order?: PurchaseOrderDet
     >
       {(form) => (
         <div className="space-y-4">
-          <FieldGrid fields={fields} form={form} />
+          <FieldGrid
+            fields={fields.map((f) =>
+              f.name === 'supplierId' ? { ...f, onChoose: (id) => fillReference(form, id) } : f,
+            )}
+            form={form}
+          />
           <LineItems
             form={form}
             columns={COLUMNS}
             blank={blankLine}
             amountOf={amountOf}
             itemGroup="material"
-            fromItem={(i) => ({ itemCode: i.code ?? '', description: i.name, size: i.size ?? '', metal: i.metal })}
+            fromItem={(i) => ({
+              itemCode: i.code ?? '',
+              description: i.name,
+              size: i.size ?? '',
+              metal: i.metal,
+              hsnCode: i.hsnCode ?? '',
+            })}
           />
           <TotalsPreview
             amounts={(form.watch('lines') as Array<Record<string, unknown>>).map(amountOf)}

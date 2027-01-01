@@ -99,7 +99,7 @@ async function purchases(): Promise<void> {
     stateCode: '24',
     address: 'Survey No.224/P, Opp. PGVCL, 66 KV Sub Station,\nB/H. Sitlamataji Temple, Shapar (Veraval) - 360024',
   });
-  const header = { supplierId, stateCode: '24', gstRate: 18, hsnCode: '73251000' };
+  const header = { supplierId, stateCode: '24', gstRate: 18 };
   await withTransaction(async (tx) => {
     const [po] = await tx
       .insert(purchaseOrders)
@@ -119,6 +119,7 @@ async function purchases(): Promise<void> {
       orderId: po.id,
       sequence: 1,
       metal: 'CF8',
+      hsnCode: '73251000',
       woNo: 'R-3347',
       deliveryDate: '2026-12-28',
       qtyNos: 100,

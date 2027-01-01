@@ -16,6 +16,8 @@ export interface FieldDef {
   addNew?: { label: string; onPick: () => void };
   /** Free text with these offered as suggestions. */
   suggestions?: Array<{ value: string; label?: string }>;
+  /** Runs when another choice is made in the drop-down, before the form holds it. */
+  onChoose?: (value: string) => void;
   placeholder?: string;
   hint?: string;
   step?: string;
@@ -45,7 +47,11 @@ export function FieldInput({
       <Select
         {...props}
         value={String(form.watch(name) ?? '')}
-        onChange={(e) => (e.target.value === ADD_NEW ? def.addNew?.onPick() : void props.onChange(e))}
+        onChange={(e) => {
+          if (e.target.value === ADD_NEW) return def.addNew?.onPick();
+          def.onChoose?.(e.target.value);
+          void props.onChange(e);
+        }}
       >
         {def.placeholder ? <option value="">{def.placeholder}</option> : null}
         {def.options?.map((o) => (

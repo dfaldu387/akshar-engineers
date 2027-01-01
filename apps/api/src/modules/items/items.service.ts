@@ -1,6 +1,13 @@
 import type { Request } from 'express';
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
-import { ITEM_TYPES, ITEM_TYPE_LABELS, type Item, type ItemInput, type ItemListQuery } from '@akshar/shared';
+import {
+  ITEM_TYPES,
+  ITEM_TYPE_LABELS,
+  MATERIAL_KIND_KEYS,
+  type Item,
+  type ItemInput,
+  type ItemListQuery,
+} from '@akshar/shared';
 import { db, withTransaction } from '../../database/db.js';
 import { items } from '../../database/schema.js';
 import { logActivity } from '../../utils/audit.js';
@@ -21,6 +28,8 @@ const SORT = {
   metal: natural(items.metal),
   size: natural(items.size),
   type: ranked(items.type, TYPES_BY_LABEL),
+  kind: ranked(items.materialKind, MATERIAL_KIND_KEYS),
+  hsn: natural(items.hsnCode),
   code: natural(items.code),
   weight: sql`${items.rawWeight}`,
   drawing: natural(items.drawingNo),
@@ -31,6 +40,7 @@ export const itemsService = {
     const where = and(
       q.includeInactive ? undefined : eq(items.isActive, true),
       q.type ? eq(items.type, q.type) : undefined,
+      q.materialKind ? eq(items.materialKind, q.materialKind) : undefined,
       q.group ? (q.group === 'material' ? eq : ne)(items.type, 'material') : undefined,
       matches(
         q.search,
@@ -39,6 +49,7 @@ export const itemsService = {
         sql`${items.metal}`,
         sql`${items.size}`,
         sql`${items.drawingNo}`,
+        sql`${items.hsnCode}`,
       ),
     );
     const [rows, [total]] = await Promise.all([

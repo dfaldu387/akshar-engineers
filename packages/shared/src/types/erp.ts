@@ -1,5 +1,6 @@
 import type {
   ItemType,
+  MaterialKind,
   MachineProcess,
   OrderMode,
   OrderStatus,
@@ -32,6 +33,9 @@ export interface Party {
 export interface Item {
   id: string;
   type: ItemType;
+  /** Raw material only. Null on material saved before there were kinds. */
+  materialKind: MaterialKind | null;
+  hsnCode: string | null;
   code: string | null;
   name: string;
   metal: string;
@@ -117,6 +121,7 @@ export interface PurchaseOrderLine {
   description: string;
   size: string | null;
   metal: string;
+  hsnCode: string | null;
   woNo: string | null;
   deliveryDate: string | null;
   qtyNos: number | null;
@@ -134,7 +139,6 @@ export interface PurchaseOrderDetail {
   supplier: Party;
   orderMode: OrderMode;
   reference: string | null;
-  hsnCode: string | null;
   transport: string | null;
   paymentTerms: string | null;
   deliveryPeriod: string | null;

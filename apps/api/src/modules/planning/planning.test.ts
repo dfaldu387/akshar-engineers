@@ -101,6 +101,60 @@ describe('production planning', () => {
     });
   });
 
+  describe('adding a process that was missed', () => {
+    const { route: _route, ...header } = BASE;
+    const add = (wo: WorkOrderDetail, newStages: object[], as = sa) =>
+      as.put(`/api/v1/work-orders/${wo.id}`, { ...header, woNo: wo.woNo, newStages });
+
+    it('puts it after finished work, without renaming or losing anything', async () => {
+      const wo = await raise({ route: ['cutting', 'turning', 'turning', 'inspection', 'dispatch'] });
+      for (const i of [0, 1]) await act(wo, i, complete({ rejectedQty: i, machineNo: 'T-1' }));
+      const [, t1, t2, inspection, dispatch] = wo.stages;
+      const res = await add(wo, [
+        { type: 'turning', before: t2!.id },
+        { type: 'milling', before: inspection!.id },
+        { type: 'other', before: inspection!.id },
+      ]);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const after = res.body.data as WorkOrderDetail;
+      expect(after.stages.map((s) => `${s.sequence} ${s.name}`)).toEqual([
+        '1 Cutting',
+        '2 Turning-1',
+        '3 Turning-3',
+        '4 Turning-2',
+        '5 Milling-1',
+        '6 Other',
+        '7 Inspection',
+        '8 Dispatch',
+      ]);
+      expect(after.stages[1]).toMatchObject({ id: t1!.id, status: 'done', machineNo: 'T-1' });
+      expect(after.stages.at(-1)!.id).toBe(dispatch!.id);
+      expect(after.current).toMatchObject({ name: 'Turning-3', qty: 74 });
+      expect(after.history.slice(0, 3).map((h) => h.action)).toEqual(Array(3).fill('work_order.stage_added'));
+      expect((await act(after, 2, complete({ receivedQty: 74 }))).status).toBe(200);
+    });
+
+    it('refuses a place before work that has started, a second dispatch, and a stage of another card', async () => {
+      const wo = await raise();
+      const [cutting, turning] = wo.stages;
+      await act(wo, 0, { action: 'start', startedOn: day() });
+      expect((await add(wo, [{ type: 'other', before: cutting!.id }])).body.error.details[0]).toEqual({
+        path: 'newStages',
+        message: 'Cutting has already started, so a process cannot be added before it',
+      });
+      expect((await add(wo, [{ type: 'dispatch', before: turning!.id }])).status).toBe(400);
+      expect((await add(await raise(), [{ type: 'other', before: turning!.id }])).status).toBe(409);
+      expect((await add(wo, Array(17).fill({ type: 'other', before: turning!.id }))).status).toBe(400);
+      expect((await sa.get(`/api/v1/work-orders/${wo.id}`)).body.data.stages).toHaveLength(4);
+    });
+  });
+
+  it('keeps the marking as typed', async () => {
+    const wo = await raise({ marking: 'ae-265042\nSS304' });
+    expect(wo.marking).toBe('ae-265042\nSS304');
+    expect((await raise()).marking).toBeNull();
+  });
+
   describe('moving through stages', () => {
     it('runs strictly in order to dispatch', async () => {
       const wo = await raise();

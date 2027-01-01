@@ -37,8 +37,6 @@ type FieldName =
   | 'receivedQty'
   | 'rejectedQty'
   | 'totalTimeMin'
-  | 'weightAfter'
-  | 'reportNo'
   | 'note'
   | 'reason';
 type FormValues = { action: FormAction } & Record<FieldName, string> & {
@@ -84,8 +82,6 @@ export function StageActionDialog({
       receivedQty: text(stage.receivedQty ?? good),
       rejectedQty: text(stage.rejectedQty ?? 0),
       totalTimeMin: text(stage.totalTimeMin),
-      weightAfter: text(stage.weightAfter),
-      reportNo: text(stage.reportNo),
       note: action === 'hold' ? '' : text(stage.note),
       reason: '',
     },
@@ -219,8 +215,6 @@ export function StageActionDialog({
                 </fieldset>
               ) : null}
               {machining ? field('totalTimeMin', 'Total time (min)', { type: 'number' }) : null}
-              {machining ? field('weightAfter', 'Weight after (kg)', { type: 'number', step: '0.001' }) : null}
-              {field('reportNo', 'Report No.')}
               <div className="col-span-full">{field('note', 'Note')}</div>
             </>
           ) : null}

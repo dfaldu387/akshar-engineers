@@ -14,6 +14,7 @@ import { apiRateLimit } from './middleware/rate-limit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { profileRouter } from './modules/profile/profile.routes.js';
+import { tvRouter } from './modules/live/tv.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 import { rolesRouter } from './modules/roles/roles.routes.js';
@@ -112,6 +113,7 @@ export function createApp(): Express {
   app.use(apiRoute('/profile'), profileRouter);
   app.use(apiRoute('/chat'), chatRouter);
   app.use(apiRoute('/dashboard'), dashboardRouter);
+  app.use(apiRoute('/tv'), tvRouter);
   app.use(apiRoute('/search'), searchRouter);
   app.use(apiRoute('/customers'), customersRouter);
   app.use(apiRoute('/sales-orders'), salesOrdersRouter);

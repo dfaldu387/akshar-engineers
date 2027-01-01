@@ -142,12 +142,15 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     'production.view',
     lazy(() => import('../features/production/machine-plan-page').then((m) => ({ default: m.MachinePlanPage }))),
   ],
+  ['/live', 'reports.view', lazy(() => import('../features/live/live-page').then((m) => ({ default: m.LivePage })))],
   [
     '/reports',
     'reports.view',
     lazy(() => import('../features/reports/reports-page').then((m) => ({ default: m.ReportsPage }))),
   ],
 ];
+
+const TvPage = lazy(() => import('../features/live/tv-page').then((m) => ({ default: m.TvPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<FullPageSpinner label="Loading page" />}>{children}</Suspense>;
@@ -181,6 +184,16 @@ export function AppRoutes() {
         element={
           <Lazy>
             <ResetPasswordPage />
+          </Lazy>
+        }
+      />
+
+      {/* Outside the sign-in: a television proves itself with its own key. */}
+      <Route
+        path="/tv/:jobId?"
+        element={
+          <Lazy>
+            <TvPage />
           </Lazy>
         }
       />

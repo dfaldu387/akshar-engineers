@@ -38,6 +38,15 @@ const envSchema = z.object({
   HUDDLE_TURN_URLS: z.string().default(''),
   /** The `static-auth-secret` of the TURN server (coturn). */
   HUDDLE_TURN_SECRET: z.string().default(''),
+  /**
+   * An incoming webhook of Slack. Its channel is told whenever someone signs in to the ERP or the master panel.
+   * Keep it secret: whoever has the address can post in the channel. Empty sends nothing.
+   */
+  SLACK_LOGIN_WEBHOOK_URL: z
+    .string()
+    .trim()
+    .refine((v) => !v || v.startsWith('https://hooks.slack.com/'), 'Must begin with https://hooks.slack.com/')
+    .default(''),
   APP_NAME: z.string().default('Akshar Engineers'),
 });
 

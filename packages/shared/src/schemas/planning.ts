@@ -41,6 +41,7 @@ const workOrderFields = {
   heatNo: text(60),
   issuedKg: optionalWeight,
   issuedNos: optionalInt,
+  marking: text(100),
   remarks: text(1000),
 };
 
@@ -58,8 +59,21 @@ export const workOrderCreateSchema = z.object({
 });
 export type WorkOrderCreateInput = z.infer<typeof workOrderCreateSchema>;
 
-/** The whole header is sent on edit. The route is fixed once the card is raised. */
-export const workOrderUpdateSchema = z.object(workOrderFields);
+/** The whole header is sent on edit. Operations that were missed can be added to the route; none can be taken out. */
+export const workOrderUpdateSchema = z.object({
+  ...workOrderFields,
+  newStages: z
+    .array(
+      z.object({
+        type: z.enum(STAGE_TYPES).exclude(['dispatch']),
+        /** The stage already on the card that the new one goes in front of. */
+        before: z.uuid('Invalid id'),
+      }),
+    )
+    .max(MAX_ROUTE_STAGES)
+    .optional()
+    .default([]),
+});
 export type WorkOrderUpdateInput = z.infer<typeof workOrderUpdateSchema>;
 
 export const workOrderListQuerySchema = pageQuerySchema.extend({
@@ -91,8 +105,6 @@ export const stageActionSchema = z.discriminatedUnion('action', [
       /** Split of the rejected pieces by cause. Left out, they are put down to the stage itself. */
       rejections: z.partialRecord(z.enum(REJECTION_REASONS), optionalInt).optional(),
       totalTimeMin: optionalInt,
-      weightAfter: optionalWeight,
-      reportNo: text(60),
       note: text(500),
       ...resourceFields,
     })

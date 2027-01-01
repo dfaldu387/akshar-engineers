@@ -38,6 +38,7 @@ const COLUMNS: Column<PurchaseOrderLine>[] = [
       </div>
     ),
   },
+  { key: 'hsn', sort: (l) => l.hsnCode, header: 'HSN', className: 'tabular-nums', cell: (l) => l.hsnCode ?? '—' },
   { key: 'wo', sort: (l) => l.woNo, header: 'For WO', cell: (l) => l.woNo ?? '—' },
   {
     key: 'delivery',
@@ -133,7 +134,6 @@ function PurchaseOrder({ order }: { order: PurchaseOrderDetail }) {
             ['Date', formatDay(order.orderDate)],
             ['Ordered by', ORDER_MODES[order.orderMode]],
             ['Reference', order.reference],
-            ['HSN code', order.hsnCode],
             ['Transport', order.transport],
             ['Payment terms', order.paymentTerms],
             ['Delivery period', order.deliveryPeriod],
